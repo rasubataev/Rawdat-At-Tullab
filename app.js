@@ -4928,14 +4928,15 @@ function ratingOutcome(c, kind, timestamp) {
   return next;
 }
 
-function rate(cardId, kind) {
+function rate(cardId, kind, baseline = null) {
   const c = STATE.cards[cardId]; if (!c) return;
-  STATE.cards[cardId] = ratingOutcome(c, kind, now());
-  saveState();
+  const from = baseline ? { ...baseline, flags: { ...baseline.flags, fav: c.flags.fav } } : c;
+  STATE.cards[cardId] = ratingOutcome(from, kind, now());
+  saveStateSync();
 }
 
 function previewIntervals(cardId) {
-  const c = STATE.cards[cardId] || blankCard('', '', '');
+  const c = (session.active && session.scheduleBase.get(cardId)) || STATE.cards[cardId] || blankCard('', '', '');
   const timestamp = now();
   return Object.fromEntries(['hard','ok','easy'].map(kind =>
     [kind, fmtInterval(ratingOutcome(c, kind, timestamp).due - timestamp)]));
@@ -5028,7 +5029,7 @@ const session = {
   active: false, type: null, title: '', backScreen: 's-home', mode: 'flash',
   queue: [], seen: new Set(), current: null, revealed: false,
   stats: { reviewed: 0, correct: 0, newLearned: 0, startMs: 0, cardStartMs: 0 },
-  plannedCount: 0, transitionTimer: null, transitioning: false,
+  plannedCount: 0, transitionTimer: null, transitioning: false, scheduleBase: new Map(), countedLearned: new Set(),
 };
 
 function startSession({ type, title, words, backScreen = 's-home', mode = 'flash' }) {
@@ -5038,8 +5039,9 @@ function startSession({ type, title, words, backScreen = 's-home', mode = 'flash
   session.transitionTimer = null; session.transitioning = false;
   session.active = true; session.type = type; session.title = title; session.backScreen = backScreen; session.mode = mode;
   const ids = [...new Set(words.map(w => ensureCard(w.ar, w.ru || '').id))];
- session.queue = type === 'unit' ? ids : shuffle(ids);
+ session.queue = (type === 'unit' || type === 'unit-due') ? ids : shuffle(ids);
   session.seen = new Set(); session.current = null; session.revealed = false;
+  session.scheduleBase = new Map(); session.countedLearned = new Set();
   session.stats = { reviewed: 0, correct: 0, newLearned: 0, startMs: now(), cardStartMs: now() };
   session.plannedCount = ids.length;
   STATE.lastSession = { type, title, backScreen };
@@ -5178,18 +5180,21 @@ function applyRating(kind) {
   const c = STATE.cards[session.current];
   const cardId = session.current;
   const elapsed = now() - session.stats.cardStartMs;
-  const wasNew = !c.flags.learned && (c.reps || 0) === 0;
-  rate(cardId, kind);
+  if (!session.scheduleBase.has(cardId)) session.scheduleBase.set(cardId, { ...c, flags: { ...c.flags } });
+  const initial = session.scheduleBase.get(cardId);
+  rate(cardId, kind, initial);
   session.stats.reviewed += 1;
   if (kind !== 'hard') session.stats.correct += 1;
-  if (wasNew && STATE.cards[cardId].flags.learned) session.stats.newLearned += 1;
-  bumpDay(1, kind !== 'hard' ? 1 : 0, (wasNew && STATE.cards[cardId].flags.learned) ? 1 : 0, elapsed);
+  const newlyLearned = !initial.flags.learned && STATE.cards[cardId].flags.learned && !session.countedLearned.has(cardId);
+  if (newlyLearned) { session.countedLearned.add(cardId); session.stats.newLearned += 1; }
+  bumpDay(1, kind !== 'hard' ? 1 : 0, newlyLearned ? 1 : 0, elapsed);
+  saveStateSync();
   // "Легко" убирает слово из текущей сессии насовсем — "Трудно"/"Нормально"
   // возвращают его в очередь, чтобы оно повторялось снова и снова, пока
   // не будет отмечено как лёгкое.
   // A test is a finite assessment: every question is answered once.
   // Reinsert only in flashcard practice, where the learner chooses Easy.
-  if (session.mode !== 'quiz' && kind !== 'easy') reinsert(cardId, kind);
+  if (session.mode !== 'quiz' && session.type !== 'due' && session.type !== 'unit-due' && kind !== 'easy') reinsert(cardId, kind);
 }
 
 function rateCurrent(kind) {
@@ -5497,6 +5502,13 @@ function pdfDbGet(id) {
 }
 // Ссылки в USEFUL_LINKS/USEFUL_APPS открываются напрямую по указанному url
 // в новой вкладке — ничего заранее не скачивается и не кэшируется.
+function openSafeExternal(value) {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return;
+    window.open(url.href, '_blank', 'noopener,noreferrer');
+  } catch {}
+}
 function linkItemHTML(l, kind) {
   const icon = kind === 'app'
     ? `<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>`
@@ -6441,7 +6453,7 @@ case 'open-achievements': navigate('s-achievements'); break;
 case 'open-mix': navigate('s-mix'); break;
 case 'open-decks': navigate('s-decks'); break;
 case 'open-links': navigate('s-links'); break;
-case 'open-link': window.open(t.dataset.url, '_blank'); break;
+case 'open-link': openSafeExternal(t.dataset.url); break;
 case 'start-review':
 case 'start-due': startDue(); break;
     case 'open-practice': openPractice(LESSON_ID); break;
@@ -6632,12 +6644,12 @@ case 'pr-reset': {
     case 'start-new': {
       const newW = allWords().filter(w => { const c = STATE.cards[keyOf(w.ar, w.ru)]; return !c || (c.reps || 0) === 0; });
       if (!newW.length) { toast('Нет новых слов'); return; }
-      startSession({ type: 'due', title: 'Новые слова', words: newW, backScreen: 's-learn' }); break;
+      startSession({ type: 'new', title: 'Новые слова', words: newW, backScreen: 's-learn' }); break;
     }
     case 'start-all': {
       const w = allWords();
       if (!w.length) { toast('Нет слов'); return; }
-      startSession({ type: 'due', title: 'Все слова', words: w, backScreen: 's-learn' }); break;
+      startSession({ type: 'all', title: 'Все слова', words: w, backScreen: 's-learn' }); break;
     }
     case 'start-hard': {
       const words = Object.values(STATE.cards).filter(c => c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru }));
@@ -6652,7 +6664,7 @@ case 'pr-reset': {
       const f = findUnit(UNIT_ID); if (!f) return;
       const words = f.unit.words.filter(w => { const c = STATE.cards[keyOf(w[0], w[1])]; return !c || (c.due || 0) <= now(); }).map(w => ({ ar: w[0], ru: w[1] }));
       if (!words.length) { toast('Ничего не требует повтора'); return; }
-      startSession({ type: 'unit', title: `Повтор · Вахьда ${f.unit.num}`, words, backScreen: 's-unit' }); break;
+      startSession({ type: 'unit-due', title: `Повтор · Вахьда ${f.unit.num}`, words, backScreen: 's-unit' }); break;
     }
     case 'study-unit-quiz': {
       const f = findUnit(UNIT_ID); if (!f) return;
@@ -10633,7 +10645,7 @@ let FEATURE_FLAGS = {};
       if (STATE.settings?.notifications && 'Notification' in window && Notification.permission === 'granted') {
         try {
           const n = new Notification('Rawdat At-Tullab', { body: a.text, icon: 'icons/logo.PNG' });
-          if (a.url) n.onclick = () => window.open(a.url, '_blank');
+          if (a.url) n.onclick = () => openSafeExternal(a.url);
         } catch (e) {}
       }
     })
