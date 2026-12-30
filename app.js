@@ -5470,8 +5470,8 @@ function lastMaterial() {
     return { type: 'unit', id, book: item.book, title: item.unit.name || `Вахьда ${item.unit.num}` };
   }
   const book = BOOKS.find(b => !b.locked && b.parts?.some(p => p.id === id && !p.locked));
-  if (!book || !LESSONS[id]) return null;
-  return { type: 'lesson', id, book, title: LESSONS[id].title };
+  if (!book || (!LESSONS[id] && !RawdatReader.has(id))) return null;
+  return { type: 'lesson', id, book, title: RawdatReader.data[id]?.title || LESSONS[id]?.title || book.title };
 }
 
 function renderHome() {
@@ -5642,8 +5642,8 @@ function openReadingUnit(id, {stack=true} = {}) {
   if (id.startsWith('ajur-')) {
     STATE.lastMaterial = {type:'lesson', id};
     if (!STATE.lessonsRead) STATE.lessonsRead = {};
-    if (!STATE.lessonsRead[id]) { STATE.lessonsRead[id] = now(); markActivity(); }
-    saveState();
+    STATE.lessonsRead[id] = now();
+    markActivity();
   }
   READING_UNIT_ID = id; navigate('s-byy-reader', {stack});
 }
