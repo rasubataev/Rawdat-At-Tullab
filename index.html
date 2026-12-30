@@ -6,9 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#050B08">
-<meta name="theme-color" content="#F3F7F4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#050B08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f1">
 <title>Rawdat At-Tullab</title>
 <link rel="apple-touch-icon" href="icons/logo.PNG">
 <link rel="manifest" href="manifest.json">
@@ -57,83 +55,88 @@
 
   <!-- ===================== HOME ===================== -->
 
-  <section id="s-home" class="screen">
-    <div style="padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 6px; display:flex; align-items:center; justify-content:space-between;">
-      <div style="display:flex;align-items:center;gap:10px">
-        <img src="icons/logo.PNG" alt="" style="width:38px;height:38px;border-radius:11px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,0.15)">
-        <div style="display:flex;flex-direction:column;gap:1px">
-          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3)">Добро пожаловать</div>
-          <div style="font-family:var(--font-ar);font-size:22px;font-weight:800;direction:rtl;color:var(--brand-600);letter-spacing:-0.01em">روضة الطلاب</div>
+  <section id="s-home" class="screen" aria-label="Главная">
+    <header class="home-head">
+      <div class="home-brand">
+        <img src="icons/home/logo.webp" alt="" width="50" height="50">
+        <div><strong lang="ar" dir="rtl">روضة الطلاب</strong>Rawdat At-Tullab</div>
+      </div>
+      <div class="home-tools">
+        <button type="button" data-act="home-search" aria-label="Поиск слов">
+          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+        </button>
+        <button type="button" data-act="home-favorites" aria-label="Избранные слова">
+          <svg viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.8L5 21Z"/></svg>
+        </button>
+        <button type="button" data-act="home-notifications" aria-label="Уведомления">
+          <svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 3.8 1 5 2 7H3c1-2 2-3.2 2-7ZM10 20a2.4 2.4 0 0 0 4 0M12 2V1"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="hero-card">
+      <div class="hero-copy">
+        <div id="hero-greeting"></div>
+        <h1>Rawdat <span>At-Tullab</span></h1>
+        <div id="hero-subtitle"></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5Z" fill="currentColor"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>
+          <div><b id="hero-due">0</b>К повтору</div>
+        </div>
+        <div class="stat-chip">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5L16 13"/></svg>
+          <div><b id="hero-streak">0</b>Серия дней</div>
+        </div>
+        <div class="stat-chip">
+          <svg viewBox="0 0 24 24"><path d="M12 22c5 0 8-3.8 8-8 0-3.2-1.6-6.3-4-8 .2 2-.3 3.8-1.6 4.7C14.3 7 12.6 4 9 2c1 5-5 7-5 12 0 4.2 3 8 8 8Z" fill="currentColor"/><path d="M12 20c-4-1-3-4 0-7 0 2 5 5 0 7Z" stroke="none" fill="var(--flame-core)"/></svg>
+          <div><b id="hero-today">0</b>Сегодня</div>
         </div>
       </div>
-    <button type="button" class="icon-btn" data-act="toggle-theme" aria-label="Тема">
-  <svg viewBox="0 0 24 24" width="17" height="17"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-</button>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" data-act="start-review">
+          <svg viewBox="0 0 24 24"><path d="M6 4.8a1.5 1.5 0 0 1 2.3-1.3l12 7.2a1.5 1.5 0 0 1 0 2.6l-12 7.2A1.5 1.5 0 0 1 6 19.2Z" fill="currentColor" stroke="none"/></svg>
+          Повторить
+        </button>
+        <button type="button" class="btn" data-go="s-learn">
+          <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+          Учёба
+        </button>
+      </div>
     </div>
 
-<!-- Hero Card -->
-<div class="hero-card">
-  <div class="hero-top">
-    <div class="hero-left">
-      <div class="hero-greeting" id="hero-greeting">Доброе утро!</div>
-      <div class="hero-title">Rawdat At-Tullab</div>
-      <div class="hero-subtitle" id="hero-subtitle">Время для повторения</div>
+    <div class="quick-tools-row">
+      <button type="button" class="quick-tool-btn" data-act="open-translate">
+        <svg viewBox="0 0 24 24"><path d="M12 6C9 3 5 4 2 4v15c3 0 7-1 10 2 3-3 7-2 10-2V4c-3 0-7-1-10 2Zm0 0v15"/></svg>
+        <span class="quick-tool-label">Словарь</span>
+      </button>
+      <button type="button" class="quick-tool-btn" data-act="open-irab">
+        <svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3"/></svg>
+        <span class="quick-tool-label">И’раб</span>
+      </button>
+      <button type="button" class="quick-tool-btn" data-act="open-sarf">
+        <svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12l9-5M3 7l9 5"/></svg>
+        <span class="quick-tool-label">Сарф</span>
+      </button>
+      <button type="button" class="quick-tool-btn" data-go="s-stats">
+        <svg viewBox="0 0 24 24"><rect x="2" y="14" width="4" height="7" rx="1.5"/><rect x="10" y="9" width="4" height="12" rx="1.5"/><rect x="18" y="3" width="4" height="18" rx="1.5"/></svg>
+        <span class="quick-tool-label">Статистика</span>
+      </button>
     </div>
-    <div class="hero-brand-ar">بين<br>يديك</div>
-  </div>
 
-  <div class="stats-row">
-    <div class="stat-chip">
-      <div class="stat-n" id="hero-due">0</div>
-      <div class="stat-l">К повтору</div>
+    <div class="shelf-head">
+      <h2>Библиотека</h2>
+      <button type="button" data-go="s-books" aria-label="Все книги">Все
+        <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </button>
     </div>
-    <div class="stat-chip">
-      <div class="stat-n" id="hero-streak">0</div>
-      <div class="stat-l">Серия</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-n" id="hero-today">0</div>
-      <div class="stat-l">Сегодня</div>
-    </div>
-  </div>
-
-  <div class="hero-actions">
-    <button type="button" class="btn-hero primary" data-act="start-review">
-      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      Повторить
+    <div id="home-library" aria-label="Книги"></div>
+    <button type="button" class="home-progress" data-go="s-stats">
+      <span class="progress-ring" id="home-percent"></span>
+      <span class="progress-copy"><b>Прогресс обучения</b><span id="home-learned"></span></span>
+      <svg viewBox="0 0 24 24"><path d="M4 20v-2m5.5 2v-5m5.5 5V11m5.5 9V7M3 13l6-4 3 1 8-7m-6 0h6v6"/></svg>
     </button>
-    <button type="button" class="btn-hero ghost" data-go="s-learn">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-      Учёба
-    </button>
-  </div>
-</div>
-
-<!-- Quick Tools -->
-<div class="quick-tools-row">
-  <button type="button" class="quick-tool-btn qt-brand" data-act="open-translate">
-    <div class="quick-tool-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z"/></svg></div>
-    <span class="quick-tool-label">Словарь</span>
-  </button>
-  <button type="button" class="quick-tool-btn qt-purple" data-act="open-irab">
-    <div class="quick-tool-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/></svg></div>
-    <span class="quick-tool-label">И'раб</span>
-  </button>
-  <button type="button" class="quick-tool-btn qt-orange" data-act="open-sarf">
-    <div class="quick-tool-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4zM4 10h10v4H4zM4 16h16v4H4z"/></svg></div>
-    <span class="quick-tool-label">Сарф</span>
-  </button>
-</div>
-
-<!-- Library -->
-<div class="section-head">
-  <span class="eyebrow">Библиотека</span>
-  <button type="button" data-go="s-books" style="color:var(--brand-500);font-size:13px;font-weight:600">Все →</button>
-</div>
-<div class="tile-grid" id="home-library"></div>
-
-<div style="height:8px"></div>
-
   </section>
 
   <!-- ===================== LEARN HUB ===================== -->
@@ -257,15 +260,15 @@
 <div class="rate-row" id="rate-row" style="visibility:hidden">
   <button type="button" class="rate-btn hard" data-rate="hard">
     <span class="rb-label">Трудно</span>
-
+    <span class="rb-interval" id="rb-hard-iv"></span>
   </button>
   <button type="button" class="rate-btn ok" data-rate="ok">
     <span class="rb-label">Нормально</span>
-
+    <span class="rb-interval" id="rb-ok-iv"></span>
   </button>
   <button type="button" class="rate-btn easy" data-rate="easy">
     <span class="rb-label">Легко</span>
-
+    <span class="rb-interval" id="rb-easy-iv"></span>
   </button>
 </div>
 
@@ -556,9 +559,13 @@
       <div style="font-size:16px;font-weight:500" id="theme-label">Светлая тема</div>
       <div class="muted">Переключить тему оформления</div>
     </div>
-    <div class="toggle-track" id="theme-toggle" onclick="toggleTheme()">
-      <div class="toggle-thumb"></div>
-    </div>
+    <button type="button" class="toggle-track" id="theme-toggle" data-act="toggle-theme" aria-label="Тёмная тема">
+      <span class="toggle-thumb"></span>
+    </button>
+  </div>
+  <div class="settings-toggle">
+    <label for="greeting-name">Имя в приветствии</label>
+    <input id="greeting-name" maxlength="24" placeholder="Ваше имя" autocomplete="given-name" dir="auto">
   </div>
 </div>
 
@@ -569,9 +576,9 @@
       <div style="font-size:16px;font-weight:500" id="notif-label">Выключены</div>
       <div class="muted">Напомнить, когда есть слова к повторению</div>
     </div>
-    <div class="toggle-track" id="notif-toggle" onclick="toggleNotifications()">
-      <div class="toggle-thumb"></div>
-    </div>
+    <button type="button" class="toggle-track" id="notif-toggle" onclick="toggleNotifications()" aria-label="Уведомления">
+      <span class="toggle-thumb"></span>
+    </button>
   </div>
 </div>
 
@@ -663,15 +670,19 @@
 
 <!-- Bottom Navigation -->
 
-<nav class="bottom-nav">
+<nav class="bottom-nav" aria-label="Основная навигация">
   <div class="nav-inner">
     <button type="button" class="nav-btn active" data-go="s-home" data-tab="home">
       <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
       <span class="nav-lbl">Главная</span>
     </button>
     <button type="button" class="nav-btn" data-go="s-learn" data-tab="learn">
-      <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5V3M16 5V3M2 10h20M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M12 6C9 3 5 4 2 4v15c3 0 7-1 10 2 3-3 7-2 10-2V4c-3 0-7-1-10 2Zm0 0v15"/></svg>
       <span class="nav-lbl">Учёба</span>
+    </button>
+    <button type="button" class="nav-btn" data-go="s-books" data-tab="books">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="5" height="18" rx="1"/><rect x="7" y="3" width="5" height="18" rx="1"/><path d="m13 5 5-1 4 16-5 1zM2 8h5m0 8h5"/></svg>
+      <span class="nav-lbl">Библиотека</span>
     </button>
     <button type="button" class="nav-btn" data-go="s-stats" data-tab="stats">
       <svg viewBox="0 0 24 24"><path d="M4 20V14M8 20V10M12 20V4M16 20v-8M20 20v-5"/></svg>
