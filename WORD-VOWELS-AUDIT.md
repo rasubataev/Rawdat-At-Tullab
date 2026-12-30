@@ -11,3 +11,11 @@ Scope: all 3,667 existing vocabulary/phrase card positions (3,303 Bayna Yadayk, 
 - This is a conservative multi-pass editorial and computational review, not a certification of perfect human Arabic proofreading. For a formal publication, a qualified Arabic teacher should review it, especially rare or loanword variants.
 
 The rawdat.ru Instagram link and removal of the inactive project Telegram link are preserved. No paid language-model calls were made.
+
+
+## Final case endings and verb pairs
+
+- 2,267 source positions received added or revised final vowels in the final case pass; 2,665 unique Arabic/Russian display entries now differ from the original.
+- Isolated nouns and adjectives are nominative dictionary forms where appropriate, including correct tanwin and diptotes; constructs and context-governed forms retain context-dependent endings. Two defective nouns use the standard indefinite nominative spelling without final ya (مُشْتَرٍ, ثَانٍ). The underlying original strings remain unchanged.
+- 43 adjacent, manually reviewed past/imperfect pairs are consolidated by verified lemma and meaning. Separate unrelated forms are not combined. Original review histories are retained in verbPairLegacy; the canonical card retains the more conservative schedule and favorites. Existing combined pairs are unchanged.
+- Offline assets and cache version updated. Node checks passed: 3,667 original positions, 3,624 after merge, 2,455 relation entries, migration idempotence, both single-card histories, two-card conservative merge, and original progress totals. Linguistic review is not an absolute guarantee; ambiguous forms should remain subject to teacher correction.
