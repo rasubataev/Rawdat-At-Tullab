@@ -4797,8 +4797,35 @@ const fmtInterval = ms => {
 
 // A card is identified by its complete question AND answer, not by a
 // 32-bit hash of the question alone. Identical pairs still share progress.
+// Display-only vowel corrections: preserve original Arabic/Russian keys for existing learner progress.
+function rawPair(ar, ru = '') {
+  return JSON.stringify([String(ar ?? ''), String(ru ?? '')]);
+}
+const VERB_PAIR_ALIASES = new Map();
+for (const pair of window.RAWDAT_VERB_PAIRS || []) {
+  const unit = BOOKS.find(b => b.id === 'byy')?.parts.flatMap(p => p.units || []).find(u => u.id === pair.unit);
+  const a = rawPair(...pair.past), b = rawPair(...pair.present);
+  const i = unit?.words?.findIndex(w => rawPair(...w) === a) ?? -1;
+  if (i < 0 || !unit.words[i+1] || rawPair(...unit.words[i+1]) !== b || VERB_PAIR_ALIASES.has(a) || VERB_PAIR_ALIASES.has(b)) continue;
+  const combined = [pair.past[0] + ' / ' + pair.present[0], pair.past[1] + ' / ' + pair.present[1]];
+  const info = { id: 'p:' + a, combined, past: pair.past, present: pair.present };
+  unit.words.splice(i, 2, combined);
+  for (const k of [a, b, rawPair(...combined)]) VERB_PAIR_ALIASES.set(k, info);
+}
+// A repeated identical headword in another lesson retains its lesson position,
+// but teaches both forms with the same stable card ID.
+for (const p of BOOKS.find(b => b.id === 'byy')?.parts || []) for (const u of p.units || [])
+  if (u.words) u.words = u.words.map(w => VERB_PAIR_ALIASES.get(rawPair(...w))?.combined || w);
+function singleVocabDisplay(ar, ru) {
+  return (window.RAWDAT_WORD_VOWELS || {})[rawPair(ar, ru)] || String(ar ?? '');
+}
+function vocabDisplay(ar, ru = '') {
+  const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
+  if (pair) return singleVocabDisplay(...pair.past) + ' / ' + singleVocabDisplay(...pair.present);
+  return singleVocabDisplay(ar, ru);
+}
 function keyOf(ar, ru = '') {
-  return 'p:' + JSON.stringify([String(ar ?? ''), String(ru ?? '')]);
+  return VERB_PAIR_ALIASES.get(rawPair(ar, ru))?.id || 'p:' + rawPair(ar, ru);
 }
 
 /* ===== STORE ==================================================== */
@@ -4831,6 +4858,7 @@ function migrateState(p) {
   const migrated = { ...defaultState(), ...p, version: 4 };
   const oldCards = p.cards && typeof p.cards === 'object' ? p.cards : {};
   const cards = {};
+  const legacy = {...(p.verbPairLegacy || {})};
   const candidates = new Map();
   function addCandidate(ar, ru) {
     if (typeof ar !== 'string' || typeof ru !== 'string' || !ru) return;
@@ -4841,6 +4869,7 @@ function migrateState(p) {
   // there is a single unambiguous meaning in the books or personal decks.
   for (const book of BOOKS) for (const part of book.parts || [])
     for (const unit of part.units || []) for (const w of unit.words || []) addCandidate(w[0], w[1]);
+  for (const pair of new Set(VERB_PAIR_ALIASES.values())) { addCandidate(...pair.past); addCandidate(...pair.present); }
   for (const deck of Object.values(migrated.decks || {}))
     for (const w of deck.words || []) addCandidate(w.ar, w.ru);
   for (const [oldId, old] of Object.entries(oldCards)) {
@@ -4848,19 +4877,34 @@ function migrateState(p) {
     let ru = typeof old.ru === 'string' ? old.ru : '';
     if (!ru && !oldId.startsWith('p:') && candidates.get(old.ar)?.size === 1)
       ru = candidates.get(old.ar).values().next().value;
+    const pair = VERB_PAIR_ALIASES.get(rawPair(old.ar, ru));
     const id = keyOf(old.ar, ru);
-    const card = { ...blankCard(id, old.ar, ru), ...old, id, ar: old.ar, ru,
-      flags: { ...blankCard(id, old.ar, ru).flags, ...old.flags } };
+    const [ar, answer] = pair?.combined || [old.ar, ru];
+    if (pair && rawPair(old.ar, ru) !== rawPair(...pair.combined)) {
+      const rawId = 'p:' + rawPair(old.ar, ru);
+      if (!legacy[rawId] || (old.last || 0) >= (legacy[rawId].last || 0)) legacy[rawId] = {...old, ru};
+    }
+    const card = { ...blankCard(id, ar, answer), ...old, id, ar, ru: answer,
+      flags: { ...blankCard(id, ar, answer).flags, ...old.flags } };
     const previous = cards[id];
     if (!previous) cards[id] = card;
     else {
       // A stale tab may have written a second copy of this exact pair.
       // Keep the most recent schedule and the favorite from either copy.
       const latest = (card.last || 0) >= (previous.last || 0) ? card : previous;
-      cards[id] = { ...latest, flags: { ...latest.flags, fav: !!(card.flags.fav || previous.flags.fav) } };
+      cards[id] = pair ? { ...latest,
+        due: Math.min(card.due || 0, previous.due || 0),
+        interval: Math.min(card.interval || 0, previous.interval || 0),
+        reps: Math.min(card.reps || 0, previous.reps || 0),
+        ease: Math.min(card.ease || 2.5, previous.ease || 2.5),
+        lapses: Math.max(card.lapses || 0, previous.lapses || 0),
+        flags: {...latest.flags, fav: !!(card.flags.fav || previous.flags.fav),
+          hard: !!(card.flags.hard || previous.flags.hard), learned: !!(card.flags.learned && previous.flags.learned)}
+      } : { ...latest, flags: { ...latest.flags, fav: !!(card.flags.fav || previous.flags.fav) } };
     }
   }
   migrated.cards = cards;
+  if (Object.keys(legacy).length) migrated.verbPairLegacy = legacy;
   return migrated;
 }
 
@@ -4871,7 +4915,7 @@ function loadState() {
       const p = JSON.parse(raw);
       if (p && p.version >= 2) {
         const s = migrateState(p);
-        if (p.version !== 4 || Object.keys(p.cards || {}).some(id => !id.startsWith('p:'))) saveStateSync(s);
+        if (p.version !== 4 || Object.keys(p.cards || {}).some(id => !id.startsWith('p:') || !s.cards[id] || s.cards[id].ar !== p.cards[id]?.ar || s.cards[id].ru !== p.cards[id]?.ru)) saveStateSync(s);
         return s;
       }
     }
@@ -4895,7 +4939,8 @@ STATE = loadState();
 
 function ensureCard(ar, ru) {
   const id = keyOf(ar, ru);
-  if (!STATE.cards[id]) STATE.cards[id] = blankCard(id, ar, ru || '');
+  const [a, r] = VERB_PAIR_ALIASES.get(rawPair(ar, ru))?.combined || [ar, ru || ''];
+  if (!STATE.cards[id]) STATE.cards[id] = blankCard(id, a, r);
   return STATE.cards[id];
 }
 
@@ -5089,7 +5134,7 @@ function renderNextCard() {
   fc.classList.remove('revealed');
   $('#rate-row').style.visibility = 'hidden';
   $('#flip-btn').style.display = '';
-  $('#fc-arabic').textContent = c.ar || '--';
+  $('#fc-arabic').textContent = vocabDisplay(c.ar, c.ru) || '--';
   $('#fc-translation').textContent = c.ru || '--';
   const relBtn = $('#word-rel-btn'); if (relBtn) {
     const rel = wordRelations(c.ar,c.ru);
@@ -5126,7 +5171,7 @@ function pickQuizOptions(correctAr, correctRu) {
 function renderQuizCard(c) {
   QUIZ_ANSWERED = false;
   QUIZ_OPTIONS = pickQuizOptions(c.ar, c.ru);
-  $('#quiz-word').textContent = c.ar || '--';
+  $('#quiz-word').textContent = vocabDisplay(c.ar, c.ru) || '--';
   $('#quiz-options').innerHTML = QUIZ_OPTIONS.map((opt, i) => `
     <button type="button" class="quiz-option" data-act="quiz-answer" data-idx="${i}">${esc(opt)}</button>
   `).join('');
@@ -5874,8 +5919,9 @@ const BYY_RELATIONS_KEYS = new Set((BOOKS.find(b => b.id === 'byy')?.parts || []
 function wordRelations(ar, ru) {
   const key = JSON.stringify([ar, ru || '']);
   const source = window.RAWDAT_WORD_RELATIONS || {};
-  const offline = source[key] || {s: [], a: []};
-  const synonyms = [...(offline.s || [])], antonyms = [...(offline.a || [])];
+  const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
+  const entries = pair ? [source[rawPair(...pair.past)], source[rawPair(...pair.present)]] : [source[key]];
+  const synonyms = entries.flatMap(e => e?.s || []), antonyms = entries.flatMap(e => e?.a || []);
   for (const deck of Object.values(STATE.decks || {})) {
     for (const w of deck.words || []) {
       if (w.ar !== ar || (w.ru || '') !== (ru || '')) continue;
@@ -5901,7 +5947,7 @@ function showWordRelations(ar,ru) {
     rel.a.length ? `<div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُضَادّ</b><span>Антонимы</span></div>${items(rel.a)}</div>` : '',
   ].join('');
   openSheet(rel.s.length && rel.a.length ? 'مرادف · مضاد' : rel.s.length ? 'مرادف' : 'مضاد', `
-  <div class="relation-title"><div lang="ar" dir="rtl">${esc(ar)}</div><p>${esc(ru || '')}</p></div>
+  <div class="relation-title"><div lang="ar" dir="rtl">${esc(vocabDisplay(ar,ru))}</div><p>${esc(ru || '')}</p></div>
   ${sections}
   <p class="relation-note">Подобраны к значению в карточке. Дополнение словаря продолжается.</p>
   `);
@@ -5915,7 +5961,7 @@ function wordRowHTML(ar, ru) {
         <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
       </button>
       <div class="wr-ru">${esc(ru || '')}</div>
-      <div class="wr-ar">${esc(ar)}</div>
+      <div class="wr-ar">${esc(vocabDisplay(ar,ru))}</div>
       ${relationButton(ar,ru)}
     </div>
   `;
@@ -6039,7 +6085,7 @@ function renderDeck() {
           <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
         </button>
         <div class="wr-ru">${esc(w.ru || '')}</div>
-        <div class="wr-ar">${esc(w.ar)}</div>
+        <div class="wr-ar">${esc(vocabDisplay(w.ar,w.ru))}</div>
         <button type="button" class="icon-btn" data-act="edit-deck-word" data-idx="${i}" aria-label="Редактировать" style="width:32px;height:32px;background:none">
           <svg viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>
         </button>
