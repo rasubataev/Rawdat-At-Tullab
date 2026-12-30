@@ -181,7 +181,8 @@
 <div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title" id="byy-reading-units-title">Том</span><div style="width:38px"></div></div>
 <div id="byy-reading-units" class="reader-units-list"></div>
 </section><section id="s-byy-reader" class="screen hidden reader-screen">
-<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title" id="byy-reader-title">Чтение</span><div style="width:38px"></div></div>
+<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div class="reader-header-title"><div id="byy-reader-title">Чтение</div><small id="byy-reader-subtitle"></small></div><div class="reader-header-tools"><button type="button" class="icon-btn" id="reader-search-toggle" aria-label="Поиск по тексту"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button type="button" class="icon-btn" id="reader-font-toggle" aria-label="Размер шрифта">Aa</button><button type="button" class="icon-btn" id="reader-theme-toggle" aria-label="Тёмная страница">☾</button></div></div>
+<div id="reader-search-box" hidden><input type="search" dir="rtl" placeholder="Поиск слова в тексте" aria-label="Поиск слова в тексте"></div>
 <div id="byy-reading-content"></div>
 </section>
 
@@ -864,6 +865,7 @@
 <script src="word-vowels.js"></script>
 <script src="word-relations.js"></script>
 <script src="verb-pairs.js"></script>
+<script src="ajur-reading.js"></script>
 <script src="byy-reader.js"></script>
 <script src="app.js"></script>
 

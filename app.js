@@ -5305,7 +5305,9 @@ function closeSheet() {
 /* ===== NAVIGATION =============================================== */
 const NAV_STACK = [];
 function navigate(screenId, { stack = true } = {}) {
-  const cur = $$('.screen').find(s => !s.classList.contains('hidden'));
+  const cur = $('.screen').find(s => !s.classList.contains('hidden'));
+  if (cur?.id === 's-byy-reader' && screenId !== 's-byy-reader') RawdatReader.leave();
+  document.body.classList.toggle('reader-open', screenId === 's-byy-reader');
   if (cur?.id === 's-study' && screenId !== 's-study') {
     session.active = false;
     clearTimeout(session.transitionTimer);
@@ -5359,7 +5361,7 @@ function runScreenRender(id) {
     case 's-parts': renderParts(); break;
     case 's-byy-reading': RawdatReader.renderIndex(findBook('byy'), openReadingPart); break;
     case 's-byy-reading-units': RawdatReader.renderUnits(findPart('byy', READING_PART_ID), openReadingUnit); break;
-    case 's-byy-reader': RawdatReader.render(READING_UNIT_ID); break;
+    case 's-byy-reader': RawdatReader.render(READING_UNIT_ID, {next: id => openReadingUnit(id, {stack:false}), contents: back, lesson: READING_UNIT_ID.startsWith('ajur-') && LESSONS[READING_UNIT_ID] ? id => openLesson(id, {classic:true}) : null}); break;
     case 's-units': renderUnits(); break;
     case 's-unit': renderUnit(); break;
     case 's-decks': renderDecks(); break;
@@ -5468,8 +5470,8 @@ function lastMaterial() {
     return { type: 'unit', id, book: item.book, title: item.unit.name || `Вахьда ${item.unit.num}` };
   }
   const book = BOOKS.find(b => !b.locked && b.parts?.some(p => p.id === id && !p.locked));
-  if (!book || !LESSONS[id]) return null;
-  return { type: 'lesson', id, book, title: LESSONS[id].title };
+  if (!book || (!LESSONS[id] && !RawdatReader.has(id))) return null;
+  return { type: 'lesson', id, book, title: RawdatReader.data[id]?.title || LESSONS[id]?.title || book.title };
 }
 
 function renderHome() {
@@ -5635,9 +5637,15 @@ function openReadingPart(id) {
   if (!findPart('byy', id)) return;
   READING_PART_ID = id; navigate('s-byy-reading-units');
 }
-function openReadingUnit(id) {
+function openReadingUnit(id, {stack=true} = {}) {
   if (!RawdatReader.has(id)) return;
-  READING_UNIT_ID = id; navigate('s-byy-reader');
+  if (id.startsWith('ajur-')) {
+    STATE.lastMaterial = {type:'lesson', id};
+    if (!STATE.lessonsRead) STATE.lessonsRead = {};
+    STATE.lessonsRead[id] = now();
+    markActivity();
+  }
+  READING_UNIT_ID = id; navigate('s-byy-reader', {stack});
 }
 let PDF_BOOK_ID = null, PDF_SOURCE = 'book', PDF_OBJ_URL = null, PDF_DOC = null, PDF_OBSERVER = null;
 let PDF_RENDER_TOKEN = 0;
@@ -5869,7 +5877,7 @@ function renderParts() {
 function openPart(id) {
   const p = findPart(BOOK_ID, id);
   if (!p || p.locked) { toast('Скоро'); return; }
-  if (LESSONS[id]) {
+  if ((BOOK_ID === 'ajur' && RawdatReader.has(id)) || LESSONS[id]) {
     openLesson(id);
     return;
   }
@@ -10636,7 +10644,8 @@ const PRACTICE = {
 
 let LESSON_ID = null;
 
-function openLesson(partId) {
+function openLesson(partId, {classic=false} = {}) {
+  if (!classic && partId.startsWith('ajur-') && RawdatReader.has(partId)) { openReadingUnit(partId); return; }
   LESSON_ID = partId;
   STATE.lastMaterial = { type: 'lesson', id: partId };
   if (!STATE.lessonsRead) STATE.lessonsRead = {};
