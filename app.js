@@ -4809,7 +4809,7 @@ function defaultState() {
   return {
     version: 4,
     createdAt: now(),
-    settings: { theme: 'light' },
+    settings: { theme: 'dark' },
     cards: {},
     decks: {},
     totals: { reviewed: 0 },
@@ -5092,6 +5092,7 @@ function renderNextCard() {
   $('#flip-btn').style.display = '';
   $('#fc-arabic').textContent = c.ar || '--';
   $('#fc-translation').textContent = c.ru || '--';
+  const relBtn = $('#word-rel-btn'); if (relBtn) relBtn.hidden = !BYY_RELATIONS_KEYS.has(keyOf(c.ar,c.ru || '')) && !wordRelations(c.ar,c.ru).s.length && !wordRelations(c.ar,c.ru).a.length;
   fc.classList.remove('swipe-left','swipe-right','swipe-up','enter');
   void fc.offsetWidth;
   fc.classList.add('enter');
@@ -5198,7 +5199,7 @@ function applyRating(kind) {
 }
 
 function rateCurrent(kind) {
-  if (!session.active || session.transitioning || !session.current || session.mode === 'quiz') return;
+  if (!session.active || session.transitioning || !session.current || session.mode === 'quiz' || sheetOpen) return;
   if (!session.revealed) { revealCard(); return; }
   session.transitioning = true;
   applyRating(kind);
@@ -5864,6 +5865,37 @@ function renderUnit() {
   }
 }
 
+// Дополнительные лексические сведения не меняют исходные карточки и сроки SRS.
+const BYY_RELATIONS_KEYS = new Set((BOOKS.find(b => b.id === 'byy')?.parts || []).flatMap(p => (p.units || []).flatMap(u => (u.words || []).map(w => keyOf(w[0], w[1])))));
+function wordRelations(ar, ru) {
+  const key = JSON.stringify([ar, ru || '']);
+  const source = window.RAWDAT_WORD_RELATIONS || {};
+  const offline = source[key] || {s: [], a: []};
+  const synonyms = [...(offline.s || [])], antonyms = [...(offline.a || [])];
+  for (const deck of Object.values(STATE.decks || {})) {
+    for (const w of deck.words || []) {
+      if (w.ar !== ar || (w.ru || '') !== (ru || '')) continue;
+      if (w.syn) synonyms.push(...String(w.syn).split(/[،;,]/).map(s => s.trim()).filter(Boolean));
+      if (w.ant) antonyms.push(...String(w.ant).split(/[،;,]/).map(s => s.trim()).filter(Boolean));
+    }
+  }
+  return {s: [...new Set(synonyms)], a: [...new Set(antonyms)]};
+}
+function relationButton(ar,ru) {
+  const isBook = BYY_RELATIONS_KEYS.has(keyOf(ar, ru || ''));
+  if (!isBook) return '';
+  return `<button type="button" class="wr-rel" data-act="word-relations" data-ar="${esc(ar)}" data-ru="${esc(ru || '')}" aria-label="Синонимы и антонимы" title="مرادف · مضاد">↔</button>`;
+}
+function showWordRelations(ar,ru) {
+  const rel=wordRelations(ar,ru);
+  const items = (arr) => arr.length ? `<div class="relation-words" dir="rtl">${arr.map(v => `<span lang="ar">${esc(v)}</span>`).join('')}</div>` : `<p class="relation-empty">Пока нет проверенных вариантов для этого значения.</p>`;
+  openSheet('مرادف · مضاد', `
+  <div class="relation-title"><div lang="ar" dir="rtl">${esc(ar)}</div><p>${esc(ru || '')}</p></div>
+  <div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُرَادِف</b><span>Синонимы</span></div>${items(rel.s)}</div>
+  <div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُضَادّ</b><span>Антонимы</span></div>${items(rel.a)}</div>
+  <p class="relation-note">Подобраны к значению в карточке. У некоторых слов нет естественного синонима или антонима. Дополнение словаря продолжается.</p>
+  `);
+}
 function wordRowHTML(ar, ru) {
   const c = STATE.cards[keyOf(ar, ru)];
   const fav = c && c.flags.fav;
@@ -5874,6 +5906,7 @@ function wordRowHTML(ar, ru) {
       </button>
       <div class="wr-ru">${esc(ru || '')}</div>
       <div class="wr-ar">${esc(ar)}</div>
+      ${relationButton(ar,ru)}
     </div>
   `;
 }
@@ -6517,7 +6550,7 @@ function renderMergeDeckList() {
 function resetData() {
   if (!confirm('Удалить весь прогресс? Это необратимо.')) return;
   [SK, 'dhp.v2', 'dhp_hard', 'dhp_decks', 'dhp_studied'].forEach(k => localStorage.removeItem(k));
-  STATE = defaultState(); saveState(); applyTheme('light');
+  STATE = defaultState(); saveState(); applyTheme('dark');
   navigate('s-home', { stack: false }); renderHome(); toast('Прогресс сброшен');
 }
 
@@ -6557,6 +6590,8 @@ document.addEventListener('click', e => {
     case 'open-deck': openDeck(t.dataset.deck); break;
     case 'toggle-theme': toggleTheme(); break;
     case 'toggle-fav': toggleFav(t.dataset.ar, t.dataset.ru); break;
+    case 'word-relations': showWordRelations(t.dataset.ar,t.dataset.ru); break;
+    case 'word-rel-current': { const c=STATE.cards[session.current]; if (session.active && !session.transitioning && c) showWordRelations(c.ar,c.ru); break; }
     case 'close-sheet': closeSheet(); break;
     case 'flip': revealCard(); break;
     case 'quiz-answer': answerQuiz(parseInt(t.dataset.idx, 10)); break;
@@ -6730,7 +6765,7 @@ case 'pr-reset': {
       saveState();
       PENDING_RESTORE_DATA = null;
       closeSheet();
-      applyTheme(STATE.settings?.theme || 'light');
+      applyTheme(STATE.settings?.theme || 'dark');
       navigate('s-home', { stack: false }); renderHome();
       toast('Прогресс восстановлен');
       break;
