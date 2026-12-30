@@ -148,7 +148,7 @@ function unlock() {
 }
 
 async function verifyKey() {
-  const res = await fetch(`${PROXY}/admin/verify?key=${encodeURIComponent(KEY)}`);
+  const res = await fetch(`${PROXY}/admin/verify`, { headers: { 'X-Admin-Key': KEY }, cache: 'no-store' });
   return res.ok;
 }
 
@@ -189,9 +189,9 @@ async function onFlagToggle(input) {
   try {
     const body = {};
     FLAG_DEFS.forEach(f => { body[f.key] = FLAGS[f.key] !== false; });
-    const res = await fetch(`${PROXY}/flags/set?key=${encodeURIComponent(KEY)}`, {
+    const res = await fetch(`${PROXY}/flags/set`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': KEY },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -260,9 +260,9 @@ async function saveLinks() {
   const clean = LINKS.filter(l => l.title.trim() && l.url.trim());
   msg.textContent = 'Сохраняю…'; msg.className = 'admin-msg';
   try {
-    const res = await fetch(`${PROXY}/links/set?key=${encodeURIComponent(KEY)}`, {
+    const res = await fetch(`${PROXY}/links/set`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': KEY },
       body: JSON.stringify(clean),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -299,9 +299,9 @@ async function publishAnnounce() {
   if (!text) { msg.textContent = 'Введи текст объявления'; msg.className = 'admin-msg err'; return; }
   msg.textContent = 'Публикую…'; msg.className = 'admin-msg';
   try {
-    const res = await fetch(`${PROXY}/announce/set?key=${encodeURIComponent(KEY)}`, {
+    const res = await fetch(`${PROXY}/announce/set`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': KEY },
       body: JSON.stringify({ text, url }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -315,9 +315,9 @@ async function publishAnnounce() {
 async function clearAnnounce() {
   const msg = document.getElementById('announce-msg');
   try {
-    const res = await fetch(`${PROXY}/announce/set?key=${encodeURIComponent(KEY)}`, {
+    const res = await fetch(`${PROXY}/announce/set`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': KEY },
       body: JSON.stringify({ text: '', url: '' }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
