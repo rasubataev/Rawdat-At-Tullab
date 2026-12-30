@@ -2,20 +2,303 @@
 (function(root){
   'use strict';
   const DATA = {
-    'byy-p1-u1': {
-      title: 'Знакомство', arabicTitle:'التَّعَارُفُ', source:'Учебный пример по лексике первой вахьды (не оригинал учебника).',
-      sentences:[
-        {t:[['أَنَا','я'],['مُهَنْدِسٌ','инженер']],end:'.',ru:'Я инженер.'},
-        {t:[['هَذَا','это'],['صَدِيقِي','мой друг']],end:'.',ru:'Это мой друг.'},
-        {t:[['هُوَ','он'],['مُدَرِّسٌ','преподаватель'],['مِنْ','из'],['بَاكِسْتَانَ','Пакистана']],end:'.',ru:'Он преподаватель из Пакистана.',p:{'0:1':'он преподаватель','1:2':'преподаватель из…','2:3':'из Пакистана','0:2':'он преподаватель из…','1:3':'преподаватель из Пакистана'}},
-        {t:[['مَا','что / какой'],['اسْمُكَ','твоё имя']],end:'؟',ru:'Как тебя зовут?'},
-        {t:[['اسْمِي','моё имя'],['عُمَرُ','Умар']],end:'.',ru:'Меня зовут Умар.'},
-        {t:[['كَيْفَ','как'],['حَالُكَ','твои дела / состояние']],end:'؟',ru:'Как твои дела?'},
-        {t:[['أَنَا','я'],['بِخَيْرٍ،','в порядке'],['الْحَمْدُ','хвала'],['لِلَّهِ','Аллаху']],end:'.',ru:'У меня всё хорошо, хвала Аллаху.',p:{'0:1':'у меня всё хорошо','1:2':'в порядке, хвала…','2:3':'хвала Аллаху','0:2':'у меня всё хорошо, хвала…','1:3':'в порядке, хвала Аллаху'},tap:{2:[2,3],3:[2,3]}}
-      ],
-      note:'В именном предложении настоящее время обычно не требует глагола «быть»: أَنَا مُهَنْدِسٌ — «Я инженер». Окончание ـكَ означает «твой» при обращении к мужчине, а ـِي — «мой».'
-    }
-  };
+  "byy-p1-u1": {
+    "title": "Знакомство",
+    "arabicTitle": "التَّعَارُفُ",
+    "format": "dialogue",
+    "source": "Учебный диалог по лексике первой вахьды (не оригинал учебника).",
+    "speakers": {
+      "ahmad": {
+        "ar": "أَحْمَدُ",
+        "ru": "Ахмад"
+      },
+      "umar": {
+        "ar": "عُمَرُ",
+        "ru": "Умар"
+      }
+    },
+    "sentences": [
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "السَّلَامُ",
+            "мир"
+          ],
+          [
+            "عَلَيْكُمْ",
+            "вам"
+          ]
+        ],
+        "end": ".",
+        "ru": "Мир вам!",
+        "tap": {
+          "0": [
+            0,
+            1
+          ],
+          "1": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "وَعَلَيْكُمُ",
+            "и вам"
+          ],
+          [
+            "السَّلَامُ",
+            "мир"
+          ]
+        ],
+        "end": ".",
+        "ru": "И вам мир!",
+        "tap": {
+          "0": [
+            0,
+            1
+          ],
+          "1": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "مَا",
+            "что / какой"
+          ],
+          [
+            "اسْمُكَ",
+            "твоё имя"
+          ]
+        ],
+        "end": "؟",
+        "ru": "Как тебя зовут?"
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "اسْمِي",
+            "моё имя"
+          ],
+          [
+            "عُمَرُ",
+            "Умар"
+          ]
+        ],
+        "end": ".",
+        "ru": "Меня зовут Умар."
+      },
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "مِنْ",
+            "из"
+          ],
+          [
+            "أَيْنَ",
+            "где"
+          ],
+          [
+            "أَنْتَ",
+            "ты"
+          ]
+        ],
+        "end": "؟",
+        "ru": "Откуда ты?",
+        "p": {
+          "0:1": "откуда",
+          "1:2": "где ты"
+        }
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "أَنَا",
+            "я"
+          ],
+          [
+            "مِنْ",
+            "из"
+          ],
+          [
+            "بَاكِسْتَانَ",
+            "Пакистана"
+          ]
+        ],
+        "end": ".",
+        "ru": "Я из Пакистана.",
+        "p": {
+          "1:2": "из Пакистана",
+          "0:1": "я из…"
+        }
+      },
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "هَلْ",
+            "ли? (вопросительная частица)"
+          ],
+          [
+            "أَنْتَ",
+            "ты"
+          ],
+          [
+            "مُهَنْدِسٌ",
+            "инженер"
+          ]
+        ],
+        "end": "؟",
+        "ru": "Ты инженер?",
+        "p": {
+          "0:1": "ты ли…?",
+          "1:2": "ты инженер"
+        }
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "نَعَمْ،",
+            "да"
+          ],
+          [
+            "أَنَا",
+            "я"
+          ],
+          [
+            "مُهَنْدِسٌ",
+            "инженер"
+          ]
+        ],
+        "end": ".",
+        "ru": "Да, я инженер.",
+        "p": {
+          "1:2": "я инженер",
+          "0:1": "да, я…"
+        }
+      },
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "كَيْفَ",
+            "как"
+          ],
+          [
+            "حَالُكَ",
+            "твои дела / состояние"
+          ]
+        ],
+        "end": "؟",
+        "ru": "Как твои дела?"
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "أَنَا",
+            "я"
+          ],
+          [
+            "بِخَيْرٍ،",
+            "в порядке"
+          ],
+          [
+            "الْحَمْدُ",
+            "хвала"
+          ],
+          [
+            "لِلَّهِ",
+            "Аллаху"
+          ]
+        ],
+        "end": ".",
+        "ru": "У меня всё хорошо, хвала Аллаху.",
+        "p": {
+          "0:1": "у меня всё хорошо",
+          "1:2": "в порядке, хвала…",
+          "2:3": "хвала Аллаху",
+          "0:2": "у меня всё хорошо, хвала…",
+          "1:3": "в порядке, хвала Аллаху"
+        },
+        "tap": {
+          "2": [
+            2,
+            3
+          ],
+          "3": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "speaker": "ahmad",
+        "t": [
+          [
+            "مَعَ",
+            "с"
+          ],
+          [
+            "السَّلَامَةِ",
+            "благополучием / безопасностью"
+          ]
+        ],
+        "end": ".",
+        "ru": "До свидания!",
+        "tap": {
+          "0": [
+            0,
+            1
+          ],
+          "1": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "speaker": "umar",
+        "t": [
+          [
+            "مَعَ",
+            "с"
+          ],
+          [
+            "السَّلَامَةِ",
+            "благополучием / безопасностью"
+          ]
+        ],
+        "end": ".",
+        "ru": "До свидания!",
+        "tap": {
+          "0": [
+            0,
+            1
+          ],
+          "1": [
+            0,
+            1
+          ]
+        }
+      }
+    ],
+    "note": "При знакомстве مَا اسْمُكَ؟ означает «Как тебя зовут?», مِنْ أَيْنَ أَنْتَ؟ — «Откуда ты?». В именном предложении настоящее время обычно не требует глагола «быть»: أَنَا مُهَنْدِسٌ — «Я инженер». Суффикс ـكَ означает «твой» при обращении к мужчине, а ـِي — «мой»."
+  }
+};
   Object.assign(DATA, root.RAWDAT_AJUR_READING || {});
   const doc = root.document;
   const $ = (s, el=doc) => el.querySelector(s);
@@ -233,7 +516,12 @@
     const words=node('div','reader-arabic');words.lang='ar';words.dir='rtl';
     let index=0,para=null;const tokens=[];
     d.sentences.forEach((sent,si)=>{
-      if(!para||sent.paragraph===true||(id==='byy-p1-u1'&&si===3)){
+      const speaker=d.format==='dialogue' ? d.speakers?.[sent.speaker] : null;
+      if(speaker){
+        const turn=node('div','reader-dialogue-turn');turn.dataset.speaker=sent.speaker;
+        const name=node('div','reader-dialogue-speaker',speaker.ar+':');name.lang='ar';name.dir='rtl';name.setAttribute('aria-label',speaker.ru||speaker.ar);
+        para=node('p','reader-line reader-dialogue-line');turn.append(name,para);words.append(turn);
+      }else if(!para||sent.paragraph===true){
         para=node('p','reader-line');words.append(para);
       }else para.append(doc.createTextNode(' '));
       const start=index,end=index+sent.t.length-1;
@@ -267,7 +555,11 @@
     const translation=node('details','reader-full-translation');
     translation.append(node('summary','reader-page-pill','Перевод главы'));
     const translationBody=node('div','reader-full-translation-body');
-    for(const sentence of d.sentences)translationBody.append(node('p','',sentence.ru));translation.append(translationBody);
+    for(const sentence of d.sentences){
+      const p=node('p','');const speaker=d.format==='dialogue' ? d.speakers?.[sentence.speaker] : null;
+      if(speaker){p.append(node('strong','reader-translation-speaker',(speaker.ru||speaker.ar)+': '),doc.createTextNode(sentence.ru));}else p.textContent=sentence.ru;
+      translationBody.append(p);
+    }translation.append(translationBody);
     article.append(translation);
     if(opts.lesson)article.append(button('Урок и упражнения','reader-page-pill reader-classic',()=>opts.lesson(id)));
     article.append(node('small','reader-source',d.source||''));host.append(article);
