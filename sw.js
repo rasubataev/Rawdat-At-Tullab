@@ -1,18 +1,13 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = [
-  '/',
-  '/index.html',
-  '/app.js',
-  '/style.css',
-  '/manifest.json',
-  '/icons/logo.PNG',
-];
+const SHELL_FILES = ['./', 'index.html', 'app.js', 'style.css', 'manifest.json', 'icons/logo.PNG']
+  .map(path => new URL(path, self.registration.scope).href);
+const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,7 +21,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((names) =>
       Promise.all(
         names
-          .filter((name) => name !== SHELL_CACHE && name !== RUNTIME_CACHE)
+          .filter((name) => (name.startsWith('rawdat-shell-') || name.startsWith('rawdat-runtime-')) && name !== SHELL_CACHE && name !== RUNTIME_CACHE)
           .map((name) => caches.delete(name))
       )
     )
@@ -51,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.pdf') || request.headers.has('range')) return;
 
   // Ядро приложения: сначала сеть (чтобы обновления доходили сразу), при офлайне — кэш
-  if (url.origin === self.location.origin && (request.mode === 'navigate' || SHELL_FILES.includes(url.pathname))) {
+  if (url.origin === self.location.origin && (request.mode === 'navigate' || SHELL_FILES.includes(url.origin + url.pathname))) {
     event.respondWith(networkFirst(request));
     return;
   }
@@ -67,10 +62,13 @@ async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
     const fresh = await fetch(request);
-    cache.put(request, fresh.clone());
+    if (fresh.ok && fresh.status === 200) {
+      await cache.put(request, fresh.clone()).catch(() => {});
+    }
     return fresh;
   } catch (e) {
-    const cached = (await cache.match(request, { ignoreSearch: true })) || (await cache.match('/index.html'));
+    const cached = (await cache.match(request, { ignoreSearch: true })) ||
+      (request.mode === 'navigate' ? await cache.match(INDEX_URL) : undefined);
     if (cached) return cached;
     throw e;
   }

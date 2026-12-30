@@ -4796,10 +4796,10 @@ const fmtInterval = ms => {
   return `~${Math.round(h / 24)} д`;
 };
 
-function keyOf(ar) {
-  let h = 0;
-  for (let i = 0; i < ar.length; i++) { h = ((h << 5) - h) + ar.charCodeAt(i); h |= 0; }
-  return 'c' + Math.abs(h).toString(36);
+// A card is identified by its complete question AND answer, not by a
+// 32-bit hash of the question alone. Identical pairs still share progress.
+function keyOf(ar, ru = '') {
+  return 'p:' + JSON.stringify([String(ar ?? ''), String(ru ?? '')]);
 }
 
 /* ===== STORE ==================================================== */
@@ -4807,7 +4807,7 @@ const SK = 'dhp.v3';
 
 function defaultState() {
   return {
-    version: 3,
+    version: 4,
     createdAt: now(),
     settings: { theme: 'light' },
     cards: {},
@@ -4826,14 +4826,54 @@ function blankCard(id, ar, ru) {
   return { id, ar, ru, ease: 2.5, interval: 0, due: 0, reps: 0, lapses: 0, last: 0, flags: { hard: false, fav: false, learned: false } };
 }
 
+// Older versions keyed cards by Arabic alone. Preserve the actual stored
+// answer and its progress; never credit a different answer automatically.
+function migrateState(p) {
+  const migrated = { ...defaultState(), ...p, version: 4 };
+  const oldCards = p.cards && typeof p.cards === 'object' ? p.cards : {};
+  const cards = {};
+  const candidates = new Map();
+  function addCandidate(ar, ru) {
+    if (typeof ar !== 'string' || typeof ru !== 'string' || !ru) return;
+    if (!candidates.has(ar)) candidates.set(ar, new Set());
+    candidates.get(ar).add(ru);
+  }
+  // Old favorite-only cards sometimes had no answer. Fill it only when
+  // there is a single unambiguous meaning in the books or personal decks.
+  for (const book of BOOKS) for (const part of book.parts || [])
+    for (const unit of part.units || []) for (const w of unit.words || []) addCandidate(w[0], w[1]);
+  for (const deck of Object.values(migrated.decks || {}))
+    for (const w of deck.words || []) addCandidate(w.ar, w.ru);
+  for (const [oldId, old] of Object.entries(oldCards)) {
+    if (!old || typeof old.ar !== 'string') continue;
+    let ru = typeof old.ru === 'string' ? old.ru : '';
+    if (!ru && !oldId.startsWith('p:') && candidates.get(old.ar)?.size === 1)
+      ru = candidates.get(old.ar).values().next().value;
+    const id = keyOf(old.ar, ru);
+    const card = { ...blankCard(id, old.ar, ru), ...old, id, ar: old.ar, ru,
+      flags: { ...blankCard(id, old.ar, ru).flags, ...old.flags } };
+    const previous = cards[id];
+    if (!previous) cards[id] = card;
+    else {
+      // A stale tab may have written a second copy of this exact pair.
+      // Keep the most recent schedule and the favorite from either copy.
+      const latest = (card.last || 0) >= (previous.last || 0) ? card : previous;
+      cards[id] = { ...latest, flags: { ...latest.flags, fav: !!(card.flags.fav || previous.flags.fav) } };
+    }
+  }
+  migrated.cards = cards;
+  return migrated;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(SK);
     if (raw) {
       const p = JSON.parse(raw);
       if (p && p.version >= 2) {
-        p.version = 3;
-        return p;
+        const s = migrateState(p);
+        if (p.version !== 4 || Object.keys(p.cards || {}).some(id => !id.startsWith('p:'))) saveStateSync(s);
+        return s;
       }
     }
   } catch(e) {}
@@ -4855,61 +4895,50 @@ const saveStateSync = (s = STATE) => {
 STATE = loadState();
 
 function ensureCard(ar, ru) {
-  const id = keyOf(ar);
+  const id = keyOf(ar, ru);
   if (!STATE.cards[id]) STATE.cards[id] = blankCard(id, ar, ru || '');
-  else if (!STATE.cards[id].ru && ru) STATE.cards[id].ru = ru;
   return STATE.cards[id];
 }
 
 /* ===== SRS (SM-2 Lite) ========================================== */
-/*
-  hard:  interval=0, due=+10min, ease-=0.20, reps stays, lapses++
-  ok:    reps==1→1d, reps==2→3d, else interval*ease; ease unchanged
-  easy:  reps<=1→4d, else interval*ease*1.3; ease+=0.10
-*/
+// Derive the preview from the same pure calculation used to save a rating.
+function ratingOutcome(c, kind, timestamp) {
+  const next = { ...c, flags: { ...c.flags }, last: timestamp };
+  if (kind === 'hard') {
+    next.ease = clamp((c.ease || 2.5) - 0.20, 1.3, 2.8);
+    next.lapses = (c.lapses || 0) + 1;
+    next.interval = 0;
+    next.due = timestamp + 10 * 60 * 1000;
+    next.flags.hard = true;
+    next.reps = Math.max(0, (c.reps || 0) - 1);
+    next.flags.learned = false;
+  } else if (kind === 'ok') {
+    next.reps = (c.reps || 0) + 1;
+    next.interval = next.reps === 1 ? 1 : next.reps === 2 ? 3 : Math.max(1, Math.round((c.interval || 1) * (c.ease || 2.5)));
+    next.due = timestamp + next.interval * DAY;
+    if (next.reps >= 2) next.flags.learned = true;
+  } else if (kind === 'easy') {
+    next.ease = clamp((c.ease || 2.5) + 0.10, 1.3, 3.2);
+    next.reps = (c.reps || 0) + 1;
+    next.interval = next.reps <= 1 ? 4 : Math.max(1, Math.round((c.interval || 1) * next.ease * 1.3));
+    next.due = timestamp + next.interval * DAY;
+    next.flags.hard = false;
+    next.flags.learned = true;
+  }
+  return next;
+}
+
 function rate(cardId, kind) {
   const c = STATE.cards[cardId]; if (!c) return;
-  const NOW = now();
-  c.last = NOW;
-  if (kind === 'hard') {
-    c.ease = clamp((c.ease || 2.5) - 0.20, 1.3, 2.8);
-    c.lapses = (c.lapses || 0) + 1;
-    c.interval = 0;
-    c.due = NOW + 10 * 60 * 1000;
-    c.flags.hard = true;
-    c.reps = Math.max(0, (c.reps || 0) - 1);
-    c.flags.learned = false;
-  } else if (kind === 'ok') {
-    c.reps = (c.reps || 0) + 1;
-    const iv = c.reps === 1 ? 1 : c.reps === 2 ? 3 : Math.max(1, Math.round((c.interval || 1) * (c.ease || 2.5)));
-    c.interval = iv;
-    c.due = NOW + iv * DAY;
-    if (c.reps >= 2) c.flags.learned = true;
-  } else if (kind === 'easy') {
-    c.ease = clamp((c.ease || 2.5) + 0.10, 1.3, 3.2);
-    c.reps = (c.reps || 0) + 1;
-    const iv = c.reps <= 1 ? 4 : Math.max(1, Math.round((c.interval || 1) * (c.ease || 2.5) * 1.3));
-    c.interval = iv;
-    c.due = NOW + iv * DAY;
-    c.flags.hard = false;
-    c.flags.learned = true;
-  }
+  STATE.cards[cardId] = ratingOutcome(c, kind, now());
   saveState();
 }
 
 function previewIntervals(cardId) {
-  const c = STATE.cards[cardId] || blankCard('','','');
-  const iv = c.interval || 0;
-  const MIN = 60 * 1000;
-  // Трудно -> 7 минут, Нормально -> 20 минут, Легко -> растёт 2 -> 5 -> 10 ...
-  const hard = fmtInterval(7 * MIN);
-  const ok = fmtInterval(20 * MIN);
-  let easyIv;
-  if (!iv || iv < 2) easyIv = 2;
-  else if (iv < 5) easyIv = 5;
-  else easyIv = Math.round(iv * 2);
-  const easy = fmtInterval(easyIv * DAY);
-  return { hard, ok, easy };
+  const c = STATE.cards[cardId] || blankCard('', '', '');
+  const timestamp = now();
+  return Object.fromEntries(['hard','ok','easy'].map(kind =>
+    [kind, fmtInterval(ratingOutcome(c, kind, timestamp).due - timestamp)]));
 }
 
 /* ===== DAY / STREAK ============================================= */
@@ -4948,10 +4977,11 @@ function markActivity() {
   }
   saveState();
 }
-function dueTodayCount() {
-  const N = now();
-  return Object.values(STATE.cards).filter(c => (c.due || 0) <= N).length;
+function dueWords() {
+  const timestamp = now();
+  return Object.values(STATE.cards).filter(c => c.ru && (c.due || 0) <= timestamp).map(c => ({ ar: c.ar, ru: c.ru }));
 }
+function dueTodayCount() { return dueWords().length; }
 
 /* ===== CONTENT HELPERS ========================================== */
 function allUnitsFlat() {
@@ -4964,24 +4994,19 @@ function allUnitsFlat() {
 
 function allWords() {
   const seen = new Set(); const out = [];
-  const fikhWords = new Set();
-  BOOKS.find(b => b.id === 'fikh')?.parts?.forEach(p => (p.units || []).forEach(u => (u.words || []).forEach(w => fikhWords.add(w[0]))));
-
+  const fikhPairs = new Set();
+  BOOKS.find(b => b.id === 'fikh')?.parts?.forEach(p => (p.units || []).forEach(u => (u.words || []).forEach(w => fikhPairs.add(keyOf(w[0], w[1])))));
+  function add(ar, ru) {
+    const id = keyOf(ar, ru);
+    if (!seen.has(id)) { seen.add(id); out.push({ ar, ru: ru || '' }); }
+  }
   allUnitsFlat().forEach(({ book, unit }) => {
     if (book.id === 'fikh') return;
-    unit.words.forEach(w => {
-      if (!seen.has(w[0])) { seen.add(w[0]); out.push({ ar: w[0], ru: w[1] }); }
-    });
+    unit.words.forEach(w => add(w[0], w[1]));
   });
-  for (const id in STATE.decks) {
-    STATE.decks[id].words.forEach(w => {
-      if (!seen.has(w.ar)) { seen.add(w.ar); out.push({ ar: w.ar, ru: w.ru }); }
-    });
-  }
-  for (const id in STATE.cards) {
-    const c = STATE.cards[id];
-    if (fikhWords.has(c.ar)) continue;
-    if (!seen.has(c.ar)) { seen.add(c.ar); out.push({ ar: c.ar, ru: c.ru }); }
+  for (const id in STATE.decks) STATE.decks[id].words.forEach(w => add(w.ar, w.ru));
+  for (const c of Object.values(STATE.cards)) {
+    if (!fikhPairs.has(keyOf(c.ar, c.ru))) add(c.ar, c.ru);
   }
   return out;
 }
@@ -5003,13 +5028,16 @@ const session = {
   active: false, type: null, title: '', backScreen: 's-home', mode: 'flash',
   queue: [], seen: new Set(), current: null, revealed: false,
   stats: { reviewed: 0, correct: 0, newLearned: 0, startMs: 0, cardStartMs: 0 },
-  plannedCount: 0,
+  plannedCount: 0, transitionTimer: null, transitioning: false,
 };
 
 function startSession({ type, title, words, backScreen = 's-home', mode = 'flash' }) {
+  if (mode === 'quiz') words = (words || []).filter(w => (w.ru || '').trim());
   if (!words || !words.length) { toast('Нет слов для сессии'); return; }
+  clearTimeout(session.transitionTimer);
+  session.transitionTimer = null; session.transitioning = false;
   session.active = true; session.type = type; session.title = title; session.backScreen = backScreen; session.mode = mode;
-  const ids = words.map(w => ensureCard(w.ar, w.ru || '').id);
+  const ids = [...new Set(words.map(w => ensureCard(w.ar, w.ru || '').id))];
  session.queue = type === 'unit' ? ids : shuffle(ids);
   session.seen = new Set(); session.current = null; session.revealed = false;
   session.stats = { reviewed: 0, correct: 0, newLearned: 0, startMs: now(), cardStartMs: now() };
@@ -5023,10 +5051,7 @@ function startSession({ type, title, words, backScreen = 's-home', mode = 'flash
   renderNextCard();
 }
 function startDue() {
-  const due = allWords().filter(w => {
-    const c = STATE.cards[keyOf(w.ar)];
-    return c && c.due && c.due <= now();
-  });
+  const due = dueWords();
   if (!due.length) { toast('Нет слов к повторению'); return; }
   startSession({ type: 'due', title: 'Повторение', words: due, backScreen: 's-learn' });
 }
@@ -5048,6 +5073,8 @@ function reinsert(cardId, kind) {
 }
 
 function renderNextCard() {
+  if (!session.active) return;
+  session.transitioning = false;
   if (!session.queue.length) { finishSession(); return; }
   session.current = session.queue.shift();
   const c = STATE.cards[session.current]; if (!c) { renderNextCard(); return; }
@@ -5099,7 +5126,7 @@ function renderQuizCard(c) {
 }
 
 function answerQuiz(idx) {
-  if (QUIZ_ANSWERED || !session.current) return;
+  if (!session.active || session.mode !== 'quiz' || QUIZ_ANSWERED || !session.current || !Number.isInteger(idx) || idx < 0 || idx >= QUIZ_OPTIONS.length) return;
   QUIZ_ANSWERED = true;
   const c = STATE.cards[session.current];
   const correctRu = (c.ru || '').trim().toLowerCase();
@@ -5110,7 +5137,7 @@ function answerQuiz(idx) {
     else if (i === idx) btn.classList.add('wrong');
   });
   applyRating(isCorrect ? 'ok' : 'hard');
-  setTimeout(() => renderNextCard(), isCorrect ? 550 : 1100);
+  session.transitionTimer = setTimeout(renderNextCard, isCorrect ? 550 : 1100);
 }
 
 function renderStudyHeader() {
@@ -5160,21 +5187,25 @@ function applyRating(kind) {
   // "Легко" убирает слово из текущей сессии насовсем — "Трудно"/"Нормально"
   // возвращают его в очередь, чтобы оно повторялось снова и снова, пока
   // не будет отмечено как лёгкое.
-  if (kind !== 'easy') reinsert(cardId, kind);
+  // A test is a finite assessment: every question is answered once.
+  // Reinsert only in flashcard practice, where the learner chooses Easy.
+  if (session.mode !== 'quiz' && kind !== 'easy') reinsert(cardId, kind);
 }
 
 function rateCurrent(kind) {
-  if (!session.current) return;
+  if (!session.active || session.transitioning || !session.current || session.mode === 'quiz') return;
   if (!session.revealed) { revealCard(); return; }
+  session.transitioning = true;
   applyRating(kind);
   const fc = $('#flashcard');
   const dir = kind === 'easy' ? 'swipe-right' : kind === 'hard' ? 'swipe-left' : 'swipe-up';
   fc.classList.add(dir);
-  setTimeout(() => renderNextCard(), 260);
+  session.transitionTimer = setTimeout(renderNextCard, 260);
 }
 
 function finishSession() {
   session.active = false;
+  session.transitioning = false;
   const { reviewed, correct, newLearned, startMs } = session.stats;
   const mins = Math.max(0, Math.round((now() - startMs) / 60000));
   const acc = reviewed ? Math.round(correct / reviewed * 100) : 0;
@@ -5220,6 +5251,11 @@ function closeSheet() {
 const NAV_STACK = [];
 function navigate(screenId, { stack = true } = {}) {
   const cur = $$('.screen').find(s => !s.classList.contains('hidden'));
+  if (cur?.id === 's-study' && screenId !== 's-study') {
+    session.active = false;
+    clearTimeout(session.transitionTimer);
+    session.transitionTimer = null; session.transitioning = false;
+  }
   if (cur && stack && cur.id !== screenId) NAV_STACK.push(cur.id);
   $$('.screen').forEach(s => s.classList.add('hidden'));
   const next = $('#' + screenId); if (!next) return;
@@ -5298,7 +5334,7 @@ g.innerHTML = _display.map(b => {
     const locked = !!b.locked;
     const units = (b.parts || []).flatMap(p => p.units || []);
     const totalW = units.reduce((s, u) => s + (u.words?.length || 0), 0);
-    const learnedW = units.flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0])]?.flags?.learned).length;
+    const learnedW = units.flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
     const pct = totalW ? Math.round(learnedW / totalW * 100) : 0;
     return `
       <button type="button" class="tile ${locked ? 'locked' : ''}" data-act="open-book" data-book="${b.id}">
@@ -5413,7 +5449,7 @@ function renderBooks() {
     const locked = !!b.locked;
     const units = (b.parts || []).flatMap(p => p.units || []);
     const totalW = units.reduce((s, u) => s + (u.words?.length || 0), 0);
-    const learnedW = units.flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0])]?.flags?.learned).length;
+    const learnedW = units.flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
     const pct = totalW ? Math.round(learnedW / totalW * 100) : 0;
     return `
       <button type="button" class="tile ${locked ? 'locked' : ''}" data-act="open-book" data-book="${b.id}">
@@ -5631,7 +5667,7 @@ function renderParts() {
   $('#parts-list').innerHTML = (b.parts || []).map(p => {
     const locked = !!p.locked;
     const total = (p.units || []).reduce((s, u) => s + (u.words?.length || 0), 0);
-    const learned = (p.units || []).flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0])]?.flags?.learned).length;
+    const learned = (p.units || []).flatMap(u => u.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
     const pct = total ? Math.round(learned / total * 100) : 0;
     const arTitle = isArabicText(p.title);
     return `
@@ -5665,7 +5701,7 @@ function renderUnits() {
   $('#units-list').innerHTML = (p.units || []).map(u => {
     const locked = !!u.locked || !(u.words || []).length;
     const total = (u.words || []).length;
-    const learned = (u.words || []).filter(w => STATE.cards[keyOf(w[0])]?.flags?.learned).length;
+    const learned = (u.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
     const pct = total ? Math.round(learned / total * 100) : 0;
     const uName = u.name || `Вахьда ${u.num}`;
     const arTitle = isArabicText(uName);
@@ -5697,14 +5733,14 @@ function renderUnit() {
   $('#unit-name').textContent = unit.name || '';
   $('#unit-eyebrow').textContent = `${book.title} · ${part.title}`;
   const total = (unit.words || []).length;
-  const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0])]?.flags?.learned).length;
+  const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
   const pct = total ? Math.round(learned / total * 100) : 0;
   $('#unit-ring').style.setProperty('--val', pct);
   $('#unit-ring-n').textContent = pct + '%';
   $('#unit-meta').textContent = `${learned}/${total} выучено`;
   $$('#s-unit .chip[data-filter]').forEach(b => b.classList.toggle('on', b.dataset.filter === UNIT_FILTER));
   const words = (unit.words || []).filter(w => {
-    const c = STATE.cards[keyOf(w[0])];
+    const c = STATE.cards[keyOf(w[0], w[1])];
     if (UNIT_FILTER === 'new') return !c || (c.reps || 0) === 0;
     if (UNIT_FILTER === 'learning') return c && (c.reps || 0) > 0 && !c.flags.learned;
     if (UNIT_FILTER === 'fav') return c && c.flags.fav;
@@ -5719,11 +5755,11 @@ function renderUnit() {
 }
 
 function wordRowHTML(ar, ru) {
-  const c = STATE.cards[keyOf(ar)];
+  const c = STATE.cards[keyOf(ar, ru)];
   const fav = c && c.flags.fav;
   return `
     <div class="word-row">
-      <button type="button" class="wr-fav ${fav ? 'on' : ''}" data-act="toggle-fav" data-ar="${esc(ar)}" aria-label="Избранное">
+      <button type="button" class="wr-fav ${fav ? 'on' : ''}" data-act="toggle-fav" data-ar="${esc(ar)}" data-ru="${esc(ru || '')}" aria-label="Избранное">
         <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
       </button>
       <div class="wr-ru">${esc(ru || '')}</div>
@@ -5742,7 +5778,7 @@ function renderDecks() {
   $('#decks-list').innerHTML = `<div class="list-group">${ids.map(id => {
     const d = STATE.decks[id];
     const total = d.words.length;
-    const learned = d.words.filter(w => STATE.cards[keyOf(w.ar)]?.flags?.learned).length;
+    const learned = d.words.filter(w => STATE.cards[keyOf(w.ar, w.ru)]?.flags?.learned).length;
     const pct = total ? Math.round(learned / total * 100) : 0;
     return `
       <button type="button" class="list-item" data-act="open-deck" data-deck="${d.id}">
@@ -5826,7 +5862,7 @@ function renderDeck() {
   $('#deck-title').textContent = d.name;
   $('#deck-name').textContent = d.name;
   const total = d.words.length;
-  const learned = d.words.filter(w => STATE.cards[keyOf(w.ar)]?.flags?.learned).length;
+  const learned = d.words.filter(w => STATE.cards[keyOf(w.ar, w.ru)]?.flags?.learned).length;
   const pct = total ? Math.round(learned / total * 100) : 0;
   $('#deck-meta').textContent = `${total} слов · ${learned} выучено`;
   $('#deck-ring').style.setProperty('--val', pct);
@@ -5837,7 +5873,7 @@ function renderDeck() {
     return;
   }
   list.innerHTML = `<div class="words-group">${d.words.map((w, i) => {
-    const c = STATE.cards[keyOf(w.ar)];
+    const c = STATE.cards[keyOf(w.ar, w.ru)];
     const fav = c && c.flags.fav;
     const extraParts = [];
     if (w.syn) extraParts.push(`مرادف: ${esc(w.syn)}`);
@@ -5846,7 +5882,7 @@ function renderDeck() {
     const extra = extraParts.length ? `<div class="wr-extra">${extraParts.join(' · ')}</div>` : '';
     return `
       <div class="word-row">
-        <button type="button" class="wr-fav ${fav ? 'on' : ''}" data-act="toggle-fav" data-ar="${esc(w.ar)}" aria-label="Избранное">
+        <button type="button" class="wr-fav ${fav ? 'on' : ''}" data-act="toggle-fav" data-ar="${esc(w.ar)}" data-ru="${esc(w.ru || '')}" aria-label="Избранное">
           <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
         </button>
         <div class="wr-ru">${esc(w.ru || '')}</div>
@@ -5909,11 +5945,15 @@ function renderMix() {
 
 function collectMix() {
   const seen = new Set(); const out = [];
+  function add(ar, ru) {
+    const id = keyOf(ar, ru);
+    if (!seen.has(id)) { seen.add(id); out.push({ ar, ru }); }
+  }
   allUnitsFlat().forEach(({ unit }) => {
-    if (MIX_SEL.units[unit.id]) unit.words.forEach(w => { if (!seen.has(w[0])) { seen.add(w[0]); out.push({ ar: w[0], ru: w[1] }); } });
+    if (MIX_SEL.units[unit.id]) unit.words.forEach(w => add(w[0], w[1]));
   });
   for (const id in MIX_SEL.decks) {
-    if (STATE.decks[id]) STATE.decks[id].words.forEach(w => { if (!seen.has(w.ar)) { seen.add(w.ar); out.push({ ar: w.ar, ru: w.ru }); } });
+    if (STATE.decks[id]) STATE.decks[id].words.forEach(w => add(w.ar, w.ru));
   }
   return out;
 }
@@ -5967,7 +6007,7 @@ function renderSearch() {
   const filtered = allWords().filter(w => {
     const arNorm = stripHarakat(w.ar || '').toLowerCase();
 if (q && !arNorm.includes(qNorm) && !(w.ru || '').toLowerCase().includes(q)) return false;
-    const c = STATE.cards[keyOf(w.ar)];
+    const c = STATE.cards[keyOf(w.ar, w.ru)];
     if (SEARCH_FILTER === 'new') return !c || (c.reps || 0) === 0;
     if (SEARCH_FILTER === 'learning') return c && (c.reps || 0) > 0 && !c.flags.learned;
     if (SEARCH_FILTER === 'fav') return c && c.flags.fav;
@@ -6161,8 +6201,8 @@ function checkDueNotify(force = false) {
 }
 
 /* ===== FAV ====================================================== */
-function toggleFav(ar) {
-  const c = ensureCard(ar, '');
+function toggleFav(ar, ru) {
+  const c = ensureCard(ar, ru);
   c.flags.fav = !c.flags.fav;
   saveState();
   const s = currentScreen(); if (s) runScreenRender(s.id);
@@ -6389,7 +6429,7 @@ document.addEventListener('click', e => {
     case 'open-unit': openUnit(t.dataset.unit); break;
     case 'open-deck': openDeck(t.dataset.deck); break;
     case 'toggle-theme': toggleTheme(); break;
-    case 'toggle-fav': toggleFav(t.dataset.ar); break;
+    case 'toggle-fav': toggleFav(t.dataset.ar, t.dataset.ru); break;
     case 'close-sheet': closeSheet(); break;
     case 'flip': revealCard(); break;
     case 'quiz-answer': answerQuiz(parseInt(t.dataset.idx, 10)); break;
@@ -6548,7 +6588,7 @@ case 'pr-reset': {
     case 'backup-restore': backupRestore(); break;
     case 'confirm-backup-restore': {
       if (!PENDING_RESTORE_DATA) { closeSheet(); break; }
-      STATE = PENDING_RESTORE_DATA;
+      STATE = migrateState(PENDING_RESTORE_DATA);
       setBackupCode(t.dataset.code);
       saveState();
       PENDING_RESTORE_DATA = null;
@@ -6572,8 +6612,9 @@ case 'pr-reset': {
       selected.forEach(id => {
         const d = STATE.decks[id]; if (!d) return;
         d.words.forEach(w => {
-          if (seen.has(w.ar)) return;
-          seen.add(w.ar);
+          const pair = keyOf(w.ar, w.ru);
+          if (seen.has(pair)) return;
+          seen.add(pair);
           words.push({ ar: w.ar, ru: w.ru || '', syn: w.syn || '', ant: w.ant || '', prep: w.prep || '' });
         });
       });
@@ -6589,7 +6630,7 @@ case 'pr-reset': {
       d.words.splice(idx, 1); saveState(); closeSheet(); renderDeck(); toast('Удалено'); break;
     }
     case 'start-new': {
-      const newW = allWords().filter(w => { const c = STATE.cards[keyOf(w.ar)]; return !c || (c.reps || 0) === 0; });
+      const newW = allWords().filter(w => { const c = STATE.cards[keyOf(w.ar, w.ru)]; return !c || (c.reps || 0) === 0; });
       if (!newW.length) { toast('Нет новых слов'); return; }
       startSession({ type: 'due', title: 'Новые слова', words: newW, backScreen: 's-learn' }); break;
     }
@@ -6609,7 +6650,7 @@ case 'pr-reset': {
     }
     case 'study-unit-due': {
       const f = findUnit(UNIT_ID); if (!f) return;
-      const words = f.unit.words.filter(w => { const c = STATE.cards[keyOf(w[0])]; return !c || (c.due || 0) <= now(); }).map(w => ({ ar: w[0], ru: w[1] }));
+      const words = f.unit.words.filter(w => { const c = STATE.cards[keyOf(w[0], w[1])]; return !c || (c.due || 0) <= now(); }).map(w => ({ ar: w[0], ru: w[1] }));
       if (!words.length) { toast('Ничего не требует повтора'); return; }
       startSession({ type: 'unit', title: `Повтор · Вахьда ${f.unit.num}`, words, backScreen: 's-unit' }); break;
     }
@@ -6657,7 +6698,7 @@ case 'pr-reset': {
     case 'continue-session': {
       const l = STATE.lastSession; if (!l) break;
       if (l.type === 'hard') { const words = Object.values(STATE.cards).filter(c => c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru })); if (words.length) { startSession({ type: 'hard', title: 'Трудные', words, backScreen: 's-learn' }); break; } }
-      if (l.type === 'due') { const words = Object.values(STATE.cards).filter(c => (c.due || 0) <= now()).map(c => ({ ar: c.ar, ru: c.ru })); if (words.length) { startSession({ type: 'due', title: 'Повторение', words, backScreen: 's-home' }); break; } }
+      if (l.type === 'due') { const words = dueWords(); if (words.length) { startSession({ type: 'due', title: 'Повторение', words, backScreen: 's-home' }); break; } }
       toast('Нет данных для продолжения'); break;
     }
   }
@@ -10527,7 +10568,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(e => console.error('SW registration failed', e));
+    navigator.serviceWorker.register('sw.js').catch(e => console.error('SW registration failed', e));
   });
 }
 const TRANSLATE_PROXY_URL = 'https://rawdatru.z7gf59b4cn.workers.dev';
