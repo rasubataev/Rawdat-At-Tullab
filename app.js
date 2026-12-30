@@ -5305,8 +5305,8 @@ function closeSheet() {
 /* ===== NAVIGATION =============================================== */
 const NAV_STACK = [];
 function navigate(screenId, { stack = true } = {}) {
-  const cur = $('.screen').find(s => !s.classList.contains('hidden'));
-  if (cur?.id === 's-byy-reader' && screenId !== 's-byy-reader') RawdatReader.leave();
+  const cur = $$('.screen').find(s => !s.classList.contains('hidden'));
+  if (cur?.id === 's-byy-reader' && screenId !== 's-byy-reader') window.RawdatReader?.leave?.();
   document.body.classList.toggle('reader-open', screenId === 's-byy-reader');
   if (cur?.id === 's-study' && screenId !== 's-study') {
     session.active = false;
