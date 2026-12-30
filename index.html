@@ -29,11 +29,29 @@
 <noscript><div><img src="https://mc.yandex.ru/watch/111893306" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 <!-- /Yandex.Metrika counter -->
 
+<style>
+#account-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,450px);max-width:100%;max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--border);border-radius:28px 28px 0 0;padding:24px 24px calc(24px + env(safe-area-inset-bottom));background:var(--surface);color:var(--text);box-shadow:0 -16px 70px #0005}
+#account-dialog::backdrop{background:#0009;backdrop-filter:blur(8px)}
+#account-dialog[open]{display:flex;flex-direction:column;gap:12px}
+#account-dialog [hidden]{display:none!important}
+#account-dialog .acct-title{font-size:29px;font-weight:800;letter-spacing:-.04em;margin:10px 0 0}
+#account-dialog .acct-stack{display:grid;gap:12px}
+#account-dialog label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-2)}
+#account-dialog input:not([type=checkbox]){width:100%;padding:14px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:12px;font-size:16px}
+#account-dialog input[type=checkbox]{accent-color:#117653;margin-right:8px}
+#account-dialog .acct-small{color:var(--text-2);font-size:13px;line-height:1.55}
+#account-dialog .btn{width:100%;min-height:48px}
+#account-dialog .acct-x{align-self:flex-end;background:var(--surface-2);border:0;border-radius:50%;width:35px;height:35px;color:var(--text);font-size:20px}
+#account-error{min-height:18px;color:#dc4545;font-size:13px}
+#account-recovery-code{background:var(--surface-2);padding:16px;border-radius:12px;font:14px ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;display:block}
+#account-home{display:inline-flex;align-items:center;gap:6px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:18px;font-size:12px;padding:7px 12px;opacity:.85}
+@media(min-width:650px){#account-dialog{inset:0;margin:auto;border-radius:28px;height:fit-content}}
+</style>
 </head>
 <body>
 
 <div class="cookie-banner" id="cookie-banner" hidden>
-  <div class="cookie-banner-text">Сайт использует cookie Яндекс.Метрики для статистики посещений. Учебный прогресс хранится локально в браузере (localStorage) и не передаётся на сервер. <a href="privacy.html#cookies">Подробнее</a></div>
+  <div class="cookie-banner-text">Сайт использует cookie Яндекс.Метрики для статистики посещений. В гостевом режиме прогресс хранится на этом устройстве. В аккаунте он синхронизируется с сервером. <a href="privacy.html#cookies">Подробнее</a></div>
   <button type="button" class="cookie-banner-close" id="cookie-banner-close" aria-label="Закрыть">×</button>
 </div>
 <script>
@@ -78,7 +96,7 @@
       <div class="hero-copy">
         <div id="hero-greeting"></div>
         <h1>Rawdat <span>At-Tullab</span></h1>
-        <div id="hero-subtitle"></div>
+        <div id="hero-subtitle"></div><button id="account-home" type="button" aria-label="Аккаунт"><span id="account-home-label">Войти</span></button>
       </div>
       <div class="stats-row">
         <div class="stat-chip">
@@ -551,6 +569,7 @@
 
   <section id="s-settings" class="screen hidden">
     <div class="topbar-large">Настройки</div>
+<div class="section-head"><span class="eyebrow">Аккаунт</span></div><div class="list-group" style="padding:14px 16px"><div class="muted" id="account-status" style="margin-bottom:12px">Гость · прогресс на этом устройстве</div><button type="button" class="btn btn-primary" id="account-open" style="width:100%">Войти или зарегистрироваться</button></div>
 
 <div class="section-head"><span class="eyebrow">Оформление</span></div>
 <div class="list-group">
@@ -832,7 +851,23 @@
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.2.108/pdf.worker.min.mjs';
   window.pdfjsLib = pdfjsLib;
 </script>
+<dialog id="account-dialog" aria-labelledby="account-title" class="ym-hide-content">
+<button id="account-close" class="acct-x" type="button" aria-label="Закрыть">×</button>
+<img src="icons/home/logo.webp" alt="Rawdat" width="56" height="56" style="object-fit:contain;border-radius:14px">
+<h1 id="account-title" class="acct-title">Начни учиться</h1><p id="account-desc" class="acct-small"></p>
+<div id="account-choices" class="acct-stack"><button type="button" id="account-register" class="btn btn-primary">Создать аккаунт</button><button type="button" id="account-login-button" class="btn btn-secondary">Войти</button><button type="button" id="account-guest" class="btn btn-secondary">Продолжить как гость</button><p class="acct-small">Без аккаунта доступны все уроки. Прогресс хранится на устройстве.</p></div>
+<form id="account-form" class="acct-stack" hidden>
+<div id="account-login-row"><label for="account-login">Логин</label><input id="account-login" class="ym-disable-keys" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="Например, talib_01"></div>
+<div><label for="account-password">Пароль</label><input id="account-password" class="ym-disable-keys" type="password" minlength="10" maxlength="128" required placeholder="От 10 символов"></div>
+<div id="account-code-row" hidden><label for="account-code">Код восстановления</label><input id="account-code" class="ym-disable-keys" autocapitalize="none" autocomplete="off" maxlength="40"></div>
+<label id="account-import-row" hidden><input id="account-import" type="checkbox" checked>Перенести текущий гостевой прогресс</label>
+<label id="account-consent-row" hidden><input id="account-consent" type="checkbox">Согласен на облачное хранение логина и прогресса. <a href="privacy.html" target="_blank" rel="noopener">Подробнее</a></label>
+<button id="account-submit" class="btn btn-primary" type="submit">Войти</button><button id="account-forgot" class="btn btn-secondary" type="button" hidden>Забыли пароль?</button><button id="account-back" type="button" class="btn btn-secondary">Назад</button></form>
+<div id="account-profile" class="acct-stack" hidden><button type="button" id="account-now" class="btn btn-primary">Синхронизировать сейчас</button><button type="button" id="account-logout" class="btn btn-secondary">Выйти</button><button type="button" id="account-delete" class="btn btn-secondary">Удалить аккаунт</button></div>
+<div id="account-recovery" class="acct-stack" hidden><p class="acct-small">Это единственный код восстановления пароля без почты. Сохрани его в надёжном месте.</p><code id="account-recovery-code"></code><button id="account-copy" type="button" class="btn btn-secondary">Скопировать код</button><button id="account-done" type="button" class="btn btn-primary">Готово</button></div><div id="account-error" role="alert"></div>
+</dialog>
 <script src="app.js"></script>
+<script src="account.js"></script>
 
 </body>
 </html>
