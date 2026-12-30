@@ -5092,7 +5092,12 @@ function renderNextCard() {
   $('#flip-btn').style.display = '';
   $('#fc-arabic').textContent = c.ar || '--';
   $('#fc-translation').textContent = c.ru || '--';
-  const relBtn = $('#word-rel-btn'); if (relBtn) relBtn.hidden = !BYY_RELATIONS_KEYS.has(keyOf(c.ar,c.ru || '')) && !wordRelations(c.ar,c.ru).s.length && !wordRelations(c.ar,c.ru).a.length;
+  const relBtn = $('#word-rel-btn'); if (relBtn) {
+    const rel = wordRelations(c.ar,c.ru);
+    relBtn.hidden = !rel.s.length && !rel.a.length;
+    const label = relBtn.querySelector('span');
+    if (label) label.textContent = rel.s.length && rel.a.length ? 'مُرَادِف · مُضَادّ' : rel.s.length ? 'مُرَادِف' : 'مُضَادّ';
+  }
   fc.classList.remove('swipe-left','swipe-right','swipe-up','enter');
   void fc.offsetWidth;
   fc.classList.add('enter');
@@ -5884,16 +5889,22 @@ function wordRelations(ar, ru) {
 function relationButton(ar,ru) {
   const isBook = BYY_RELATIONS_KEYS.has(keyOf(ar, ru || ''));
   if (!isBook) return '';
+  const rel=wordRelations(ar,ru);
+  if (!rel.s.length && !rel.a.length) return '';
   return `<button type="button" class="wr-rel" data-act="word-relations" data-ar="${esc(ar)}" data-ru="${esc(ru || '')}" aria-label="Синонимы и антонимы" title="مرادف · مضاد">↔</button>`;
 }
 function showWordRelations(ar,ru) {
   const rel=wordRelations(ar,ru);
-  const items = (arr) => arr.length ? `<div class="relation-words" dir="rtl">${arr.map(v => `<span lang="ar">${esc(v)}</span>`).join('')}</div>` : `<p class="relation-empty">Пока нет проверенных вариантов для этого значения.</p>`;
-  openSheet('مرادف · مضاد', `
+  if (!rel.s.length && !rel.a.length) return;
+  const items = (arr) => `<div class="relation-words" dir="rtl">${arr.map(v => `<span lang="ar">${esc(v)}</span>`).join('')}</div>`;
+  const sections = [
+    rel.s.length ? `<div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُرَادِف</b><span>Синонимы</span></div>${items(rel.s)}</div>` : '',
+    rel.a.length ? `<div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُضَادّ</b><span>Антонимы</span></div>${items(rel.a)}</div>` : '',
+  ].join('');
+  openSheet(rel.s.length && rel.a.length ? 'مرادف · مضاد' : rel.s.length ? 'مرادف' : 'مضاد', `
   <div class="relation-title"><div lang="ar" dir="rtl">${esc(ar)}</div><p>${esc(ru || '')}</p></div>
-  <div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُرَادِف</b><span>Синонимы</span></div>${items(rel.s)}</div>
-  <div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُضَادّ</b><span>Антонимы</span></div>${items(rel.a)}</div>
-  <p class="relation-note">Подобраны к значению в карточке. У некоторых слов нет естественного синонима или антонима. Дополнение словаря продолжается.</p>
+  ${sections}
+  <p class="relation-note">Подобраны к значению в карточке. Дополнение словаря продолжается.</p>
   `);
 }
 function wordRowHTML(ar, ru) {
