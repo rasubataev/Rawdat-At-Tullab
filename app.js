@@ -4741,8 +4741,7 @@ const USEFUL_APPS = [];
 
 // Соцсети Rawdat At-Tullab — отдельные "красивые" кнопки на экране «Полезные ссылки».
 const SOCIAL_LINKS = [
-  { id: 'instagram', title: 'Instagram', desc: '@rawdat.app', url: 'https://www.instagram.com/rawdat.app/', color: '#E1306C' },
-  { id: 'telegram', title: 'Telegram', desc: 'Наш канал', url: 'https://t.me/rawdatapp', color: '#29A9EA' },
+  { id: 'instagram', title: 'Instagram', desc: '@rawdat.ru', url: 'https://www.instagram.com/rawdat.ru/', color: '#E1306C' },
 ];
 
 
