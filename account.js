@@ -1,0 +1,64 @@
+(() => {
+  'use strict';
+  const API='https://rawdat-accounts.z7gf59b4cn.workers.dev', pref='rawdat.account.', q=id=>document.getElementById(id);
+  const enc=new TextEncoder(),hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join(''),rnd=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
+  let current=null, syncTimer=0, busy=false, loading=true, suppress=false, pending=false, mode='choose', revision=0, lastSaved='', dbPromise;
+  const get=(k,f=null)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
+  const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+  function db(){if(!dbPromise)dbPromise=new Promise((res,rej)=>{const r=indexedDB.open('rawdat-secure-account',1);r.onupgradeneeded=()=>r.result.createObjectStore('device');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return dbPromise}
+  async function storeDevice(v){const d=await db();await new Promise((res,rej)=>{const tx=d.transaction('device','readwrite');if(v)tx.objectStore('device').put(v,'current');else tx.objectStore('device').delete('current');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}
+  async function readDevice(){const d=await db();return new Promise((res,rej)=>{const r=d.transaction('device').objectStore('device').get('current');r.onsuccess=()=>res(r.result||null);r.onerror=()=>rej(r.error)})}
+  async function api(path,body){let r;try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})}catch{throw Error('Нет связи. Проверь интернет.')}
+    let data;try{data=await r.json()}catch{throw Error('Сервис временно недоступен.')}
+    if(!r.ok){const e=Error(data.error||'Ошибка сервера');e.status=r.status;e.data=data;throw e;}return data}
+  async function signed(action,data={},d=current){if(!d)throw Error('Нет аккаунта');const payload=JSON.stringify(data),nonce=rnd(16),time=Date.now(),device=d.device,hash=hex(await crypto.subtle.digest('SHA-256',enc.encode(payload)));let signature=hex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},d.privateKey,enc.encode(['rawdat:v1',device,nonce,time,action,hash].join('|'))));return api('/device',{device,nonce,time,payload,signature,action})}
+  const cacheKey=d=>SK+'.account.'+d.userId, metaKey=d=>pref+'meta.'+d.userId;
+  function showStatus(text){const e=q('account-status');if(e)e.textContent=text;const h=q('account-home-label');if(h)h.textContent=current?'Мой аккаунт':'Войти'}
+  function showAccount(){showStatus(current?'@'+current.login+' · '+(pending?'Ожидает синхронизации':'Вход сохранён'):'Гость · прогресс на этом устройстве');q('account-open').textContent=current?'Мой аккаунт':'Войти или зарегистрироваться';q('account-home-label').textContent=current?'Мой аккаунт':'Войти';}
+  function snapshot(){return JSON.stringify(STATE)}
+  function writeMeta(){if(current)set(metaKey(current),{revision,lastSaved,pending});}
+  function installState(s){suppress=true;clearTimeout(SAVE_T);STATE=migrateState(s||defaultState());saveStateSync();applyTheme(STATE.settings.theme||'light');renderHome();renderSettings();suppress=false;}
+  function switchAccount(d,remote,importGuest=false){
+    clearTimeout(SAVE_T);clearTimeout(syncTimer);const guest=ACTIVE_STATE_KEY===SK?structuredClone(STATE):get(SK);
+    saveStateSync();current=d;ACTIVE_STATE_KEY=cacheKey(d);
+    const cached=get(ACTIVE_STATE_KEY),meta=get(metaKey(d),{});revision=remote?.revision??meta.revision??0;lastSaved=remote?.state?JSON.stringify(remote.state):(meta.lastSaved||'');pending=false;
+    // Cached unsent changes stay intact. If another device updated, merge conservatively and retain backups.
+    let state=remote?.state||cached||(importGuest?guest:null)||defaultState();
+    if(cached&&meta.pending){if(remote?.state&&remote.revision!==meta.revision){set(pref+'conflict.'+d.userId+'.'+Date.now(),cached);state=mergeState(meta.lastSaved?JSON.parse(meta.lastSaved):{},cached,remote.state);}else state=cached;}
+    installState(state);pending=snapshot()!==lastSaved;writeMeta();showAccount();if(pending)queueSync();
+  }
+  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function mergeState(base,l,r){
+    const out=structuredClone(r),dict=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+    function map(name,choose){const B=dict(base[name]),L=dict(l[name]),R=dict(r[name]);const m={...R};for(const k of new Set([...Object.keys(B),...Object.keys(L)])){if(same(L[k],B[k]))continue;if(same(R[k],B[k])){if(L[k]===undefined)delete m[k];else m[k]=L[k]}else if(L[k]!==undefined&&R[k]===undefined)m[k]=L[k];else if(L[k]!==undefined&&R[k]!==undefined)m[k]=choose(L[k],R[k],B[k],k,m);}out[name]=m;}
+    map('cards',(a,b)=>{const v=(a.last||0)>(b.last||0)?a:b;return {...v,flags:{...v.flags,fav:!!(a.flags?.fav||b.flags?.fav)}}});
+    map('decks',(a,b,c,k,m)=>{if(!same(a,b)){const id='sync-'+rnd(8);m[id]={...a,id,name:(a.name||'Колода')+' (с другого устройства)'};}return b});
+    for(const n of ['lessonsRead','practiceDone','achievements'])map(n,(a,b)=>typeof a==='number'&&typeof b==='number'?Math.max(a,b):b||a);
+    map('days',(a,b,c)=>{const d={...b};for(const k of ['reviews','correct','new','ms'])d[k]=(c?.[k]||0)+Math.max(0,(a[k]||0)-(c?.[k]||0))+Math.max(0,(b[k]||0)-(c?.[k]||0));return d});
+    out.totals={...r.totals,reviewed:Math.max(l.totals?.reviewed||0,r.totals?.reviewed||0,Object.values(out.days||{}).reduce((s,d)=>s+(d.reviews||0),0))};
+    const newer=(l.streak?.lastActive||'')>(r.streak?.lastActive||'')?l.streak:r.streak;out.streak={...newer,best:Math.max(l.streak?.best||0,r.streak?.best||0)};
+    out.settings={...r.settings,...l.settings};out.recentBooks=[...new Set([...(l.recentBooks||[]),...(r.recentBooks||[])])];out.version=4;return out;
+  }
+  function queueSync(){if(!current||loading||suppress)return;pending=snapshot()!==lastSaved;writeMeta();if(!pending)return;showStatus('@'+current.login+' · сохраняю…');clearTimeout(syncTimer);syncTimer=setTimeout(sync,2400);}
+  async function sync(){if(!current||busy||!navigator.onLine||!pending)return;busy=true;const d=current,raw=snapshot(),base=lastSaved,rev=revision;try{const reply=await signed('sync',{state:JSON.parse(raw),revision:rev},d);if(current!==d)return;revision=reply.revision;lastSaved=raw;pending=snapshot()!==raw;writeMeta();showAccount();}
+    catch(e){if(current!==d)return;if(e.status===409&&e.data?.state){const local=structuredClone(STATE);set(pref+'conflict.'+d.userId+'.'+Date.now(),local);const merged=mergeState(base?JSON.parse(base):{},local,e.data.state);revision=e.data.revision;lastSaved=JSON.stringify(e.data.state);installState(merged);pending=true;writeMeta();showStatus('@'+d.login+' · объединяю изменения');}else showStatus('@'+d.login+' · изменения сохранены локально');}
+    finally{busy=false;if(current===d&&pending){clearTimeout(syncTimer);syncTimer=setTimeout(sync,12000);}}}
+  function choose(m='choose'){mode=m;const form=q('account-form'), choices=q('account-choices'), profile=q('account-profile');q('account-error').textContent='';form.hidden=!['register','login','recover','delete'].includes(m);choices.hidden=m!=='choose';profile.hidden=m!=='profile';q('account-title').textContent=({choose:'Начни учиться',register:'Создать аккаунт',login:'Войти',recover:'Восстановить доступ',profile:'Мой аккаунт',delete:'Удалить аккаунт',recovery:'Сохрани код восстановления'})[m];q('account-desc').textContent=m==='choose'?'Учись в своём темпе. Аккаунт сохраняет прогресс на разных устройствах.':m==='profile'?'Вход сохранён на этом устройстве.':m==='register'?'Используй псевдоним, не нужно указывать телефон или почту.':'';q('account-login-row').hidden=m==='delete';q('account-code-row').hidden=m!=='recover';q('account-import-row').hidden=m!=='register';q('account-consent-row').hidden=m!=='register';q('account-consent').required=m==='register';q('account-login').required=m!=='delete';q('account-code').required=m==='recover';q('account-password').autocomplete=m==='register'||m==='recover'?'new-password':'current-password';q('account-password').value='';q('account-code').value='';q('account-submit').textContent=m==='delete'?'Удалить навсегда':m==='register'?'Создать аккаунт':m==='recover'?'Восстановить':'Войти';q('account-recovery').hidden=m!=='recovery';q('account-forgot').hidden=m!=='login';}
+  function open(){choose(current?'profile':'choose');const modal=q('account-dialog');if(!modal.open)modal.showModal();}
+  function close(){try{localStorage.setItem(pref+'intro','1')}catch{};q('account-dialog').close();}
+  async function submit(e){e.preventDefault();const m=mode,button=q('account-submit');button.disabled=true;q('account-error').textContent='';try{
+    if(m==='delete'){if(!confirm('Удалить аккаунт и его облачный прогресс?'))return;await signed('delete',{password:q('account-password').value});await leave(false,true);return;}
+    const login=q('account-login').value.trim(),password=q('account-password').value,rec=q('account-code').value.trim().toLowerCase(),importGuest=q('account-import').checked;
+    if(m==='register'&&!q('account-consent').checked)throw Error('Подтверди согласие на облачное сохранение.');
+    const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']),publicKey=await crypto.subtle.exportKey('jwk',pair.publicKey);
+    // Verify that this browser can persist a non-exportable signing key before account creation.
+    const dbase=await db();await new Promise((resolve,reject)=>{const tx=dbase.transaction('device','readwrite');tx.objectStore('device').put(pair.privateKey,'probe');tx.objectStore('device').delete('probe');tx.oncomplete=resolve;tx.onerror=reject;tx.onabort=reject;});
+    const result=await api('/'+m,{login,password,publicKey,recovery:rec});const d={userId:result.userId,login:result.login,device:result.device,privateKey:pair.privateKey};await storeDevice(d);switchAccount(d,result,m==='register'&&importGuest);loading=false;queueSync();q('account-password').value='';q('account-code').value='';
+    if(result.recovery){q('account-recovery-code').textContent=result.recovery;choose('recovery');}else{close();toast('Вход выполнен');}
+  }catch(err){q('account-error').textContent=err.message||'Не удалось выполнить вход.';}finally{button.disabled=false}}
+  async function leave(revoke=true,deleted=false){const d=current;if(!d)return;clearTimeout(syncTimer);if(revoke){if(pending)await sync();if(pending&&!confirm('Изменения ещё не синхронизированы. Выйти, сохранив их на устройстве?'))return;try{await signed('logout',{},d)}catch{toast('Выйти можно после подключения к интернету');return;}}await storeDevice(null);saveStateSync();current=null;pending=false;revision=0;lastSaved='';ACTIVE_STATE_KEY=SK;if(deleted){localStorage.removeItem(cacheKey(d));localStorage.removeItem(metaKey(d));}installState(get(SK,defaultState()));showAccount();close();navigate('s-home',{stack:false});}
+  window.RawdatAccount={onStateSaved:queueSync};
+  q('account-open').addEventListener('click',open);q('account-home').addEventListener('click',open);q('account-guest').addEventListener('click',close);q('account-close').addEventListener('click',close);q('account-dialog').addEventListener('cancel',e=>{e.preventDefault();close()});q('account-register').addEventListener('click',()=>choose('register'));q('account-login-button').addEventListener('click',()=>choose('login'));q('account-forgot').addEventListener('click',()=>choose('recover'));q('account-back').addEventListener('click',()=>choose(current?'profile':'choose'));q('account-form').addEventListener('submit',submit);q('account-logout').addEventListener('click',()=>leave());q('account-delete').addEventListener('click',()=>choose('delete'));q('account-done').addEventListener('click',close);q('account-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(q('account-recovery-code').textContent);toast('Код скопирован');}catch{toast('Скопируй код вручную');}});q('account-now').addEventListener('click',()=>{pending=snapshot()!==lastSaved;sync();});
+  window.addEventListener('online',()=>{if(current&&pending)sync()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&current&&pending)sync()});
+  (async()=>{try{const d=await readDevice();if(d){switchAccount(d,null);try{const remote=await signed('account',{},d);switchAccount(d,remote);}catch(e){if(e.status===401){toast('Нужно войти снова. Локальный прогресс сохранён.');await leave(false);open();}else showStatus('@'+d.login+' · офлайн');}}else if(!localStorage.getItem(pref+'intro'))open();}catch{}finally{loading=false;showAccount();if(current&&pending)queueSync()}})();
+})();
