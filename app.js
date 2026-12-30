@@ -4797,6 +4797,11 @@ const fmtInterval = ms => {
 
 // A card is identified by its complete question AND answer, not by a
 // 32-bit hash of the question alone. Identical pairs still share progress.
+// Display-only vowel corrections: preserve original Arabic/Russian keys for existing learner progress.
+function vocabDisplay(ar, ru = '') {
+  const key = JSON.stringify([String(ar ?? ''), String(ru ?? '')]);
+  return (window.RAWDAT_WORD_VOWELS || {})[key] || String(ar ?? '');
+}
 function keyOf(ar, ru = '') {
   return 'p:' + JSON.stringify([String(ar ?? ''), String(ru ?? '')]);
 }
@@ -5089,7 +5094,7 @@ function renderNextCard() {
   fc.classList.remove('revealed');
   $('#rate-row').style.visibility = 'hidden';
   $('#flip-btn').style.display = '';
-  $('#fc-arabic').textContent = c.ar || '--';
+  $('#fc-arabic').textContent = vocabDisplay(c.ar, c.ru) || '--';
   $('#fc-translation').textContent = c.ru || '--';
   const relBtn = $('#word-rel-btn'); if (relBtn) {
     const rel = wordRelations(c.ar,c.ru);
@@ -5126,7 +5131,7 @@ function pickQuizOptions(correctAr, correctRu) {
 function renderQuizCard(c) {
   QUIZ_ANSWERED = false;
   QUIZ_OPTIONS = pickQuizOptions(c.ar, c.ru);
-  $('#quiz-word').textContent = c.ar || '--';
+  $('#quiz-word').textContent = vocabDisplay(c.ar, c.ru) || '--';
   $('#quiz-options').innerHTML = QUIZ_OPTIONS.map((opt, i) => `
     <button type="button" class="quiz-option" data-act="quiz-answer" data-idx="${i}">${esc(opt)}</button>
   `).join('');
@@ -5901,7 +5906,7 @@ function showWordRelations(ar,ru) {
     rel.a.length ? `<div class="relation-section"><div class="relation-heading"><b lang="ar" dir="rtl">مُضَادّ</b><span>Антонимы</span></div>${items(rel.a)}</div>` : '',
   ].join('');
   openSheet(rel.s.length && rel.a.length ? 'مرادف · مضاد' : rel.s.length ? 'مرادف' : 'مضاد', `
-  <div class="relation-title"><div lang="ar" dir="rtl">${esc(ar)}</div><p>${esc(ru || '')}</p></div>
+  <div class="relation-title"><div lang="ar" dir="rtl">${esc(vocabDisplay(ar,ru))}</div><p>${esc(ru || '')}</p></div>
   ${sections}
   <p class="relation-note">Подобраны к значению в карточке. Дополнение словаря продолжается.</p>
   `);
@@ -5915,7 +5920,7 @@ function wordRowHTML(ar, ru) {
         <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
       </button>
       <div class="wr-ru">${esc(ru || '')}</div>
-      <div class="wr-ar">${esc(ar)}</div>
+      <div class="wr-ar">${esc(vocabDisplay(ar,ru))}</div>
       ${relationButton(ar,ru)}
     </div>
   `;
@@ -6039,7 +6044,7 @@ function renderDeck() {
           <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
         </button>
         <div class="wr-ru">${esc(w.ru || '')}</div>
-        <div class="wr-ar">${esc(w.ar)}</div>
+        <div class="wr-ar">${esc(vocabDisplay(w.ar,w.ru))}</div>
         <button type="button" class="icon-btn" data-act="edit-deck-word" data-idx="${i}" aria-label="Редактировать" style="width:32px;height:32px;background:none">
           <svg viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>
         </button>
