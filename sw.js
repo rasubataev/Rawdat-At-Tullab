@@ -1,12 +1,12 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v12-byy-reader';
+const CACHE_VERSION = 'v13-book-reader';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js', 'word-vowels.js', 'word-relations.js', 'verb-pairs.js', 'byy-reader.js', 'byy-reader.css', 'style.css', 'manifest.json',
-  'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2',
+const SHELL_FILES = ['./', 'index.html', 'app.js', 'word-vowels.js', 'word-relations.js', 'verb-pairs.js', 'ajur-reading.js', 'byy-reader.js', 'byy-reader.css', 'style.css', 'manifest.json',
+  'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2', 'fonts/amiri.css',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
   'icons/home/dua-student.webp', 'icons/home/fikh.webp', 'icons/home/sira.webp',
