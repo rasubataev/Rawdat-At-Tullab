@@ -5338,69 +5338,108 @@ const HOME_BOOKS = {
 
 function homeBookTile(book) {
   const [title, subject] = HOME_BOOKS[book.id] || [book.title, book.subtitle || ''];
-  const parts = book.parts || [];
-  const lessons = parts.filter(p => LESSONS[p.id] && !p.locked);
-  let progress = '';
-  if (book.locked) {
-    progress = '<span>Скоро</span>';
-  } else if (lessons.length) {
-    const read = lessons.filter(p => STATE.lessonsRead?.[p.id]).length;
-    progress = bookProgress(read, lessons.length, 'уроков');
-  } else if (book.id !== 'fikh') {
-    // Фикх содержит вопросы и ответы, а не словарные карточки.
-    const words = parts.flatMap(p => p.units || []).filter(u => !u.locked).flatMap(u => u.words || []);
-    const learned = words.filter(([ar, ru]) => STATE.cards[keyOf(ar, ru)]?.flags?.learned).length;
-    if (words.length) progress = bookProgress(learned, words.length, 'слов');
-  }
   const cover = book.cover
     ? `<img loading="lazy" src="${HOME_BOOKS[book.id] ? 'icons/home/' + book.id + '.webp' : esc(book.cover)}" alt="">`
     : `<span class="book-fallback" lang="ar" dir="rtl">${esc(book.ar)}</span>`;
   return `<button type="button" class="home-book" data-act="open-book" data-book="${esc(book.id)}">
     ${cover}
-    <span class="book-copy">
-      <b>${esc(title)}</b>
-      <span>${esc(subject)}</span>
-      ${progress}
-    </span>
+    <b>${esc(title)}</b>
+    <span>${book.locked ? 'Скоро' : esc(subject)}</span>
   </button>`;
 }
 
-function bookProgress(done, total, unit) {
-  const percent = Math.round(done / total * 100);
-  return `<span aria-label="${done} из ${total} ${unit}">${done} / ${total} · ${percent}%</span>
-    <span class="book-track"><i style="width:${percent}%"></i></span>`;
-}
+const DAILY_GOAL = 50;
+const formatCount = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+const dayForms = new Intl.PluralRules('ru');
 
 function reviewMessage(due) {
-  if (!due) return 'На сегодня всё готово';
+  if (!due) return 'Сейчас нет слов для повторения';
   const unit = pluralWords(due);
-  return `${due} ${unit} ${unit === 'слово' ? 'ждёт' : 'ждут'} повторения`;
+  return `${formatCount(due)} ${unit} ${unit === 'слово' ? 'ждёт' : 'ждут'} повторения`;
+}
+
+// Only the most recent rating per card counts. Grammar exercises and
+// repeated ratings of the same word do not inflate the vocabulary goal.
+function dailyReview() {
+  const timestamp = now();
+  const midnight = new Date(timestamp).setHours(0, 0, 0, 0);
+  let done = 0;
+  const due = [];
+  for (const card of Object.values(STATE.cards)) {
+    if (!card.ru) continue;
+    if (card.last >= midnight && card.last <= timestamp) done++;
+    if ((card.due || 0) <= timestamp) due.push(card);
+  }
+  return { done, due, remaining: Math.max(0, DAILY_GOAL - done) };
+}
+
+function startDailyReview() {
+  const { due, remaining } = dailyReview();
+  if (!due.length) { navigate('s-learn'); return; }
+  // Limit only the home session. The full queue is always available below it.
+  const words = due.sort((a, b) => (a.due || 0) - (b.due || 0)).slice(0, remaining || DAILY_GOAL);
+  startSession({ type: 'due', title: 'Повторение', words, backScreen: 's-home' });
+}
+
+function updateDailyPanel() {
+  const { done, due, remaining } = dailyReview();
+  const days = STATE.streak.current;
+  const day = { one: 'день', few: 'дня', many: 'дней' }[dayForms.select(days)] || 'дней';
+  $('#hero-streak').textContent = days ? `${days} ${day}` : 'Начни серию';
+  $('#hero-today').textContent = formatCount(done);
+  $('#goal-total').textContent = done > DAILY_GOAL ? pluralWords(done) + ' за день' : `из ${DAILY_GOAL} слов`;
+  $('#goal-remaining').textContent = remaining
+    ? `До цели ${remaining} ${pluralWords(remaining)}` : 'Цель достигнута';
+  const track = $('.daily-panel .daily-track');
+  track.setAttribute('aria-valuemax', DAILY_GOAL);
+  track.setAttribute('aria-valuenow', Math.min(done, DAILY_GOAL));
+  track.firstElementChild.style.width = Math.min(100, done / DAILY_GOAL * 100) + '%';
+  $('#daily-action').textContent = !due.length ? 'Выбрать слова'
+    : done ? 'Продолжить повторение' : 'Начать повторение';
+  $('#hero-due').textContent = due.length
+    ? `Всего к повторению · ${formatCount(due.length)} ${pluralWords(due.length)}`
+    : 'Сейчас нет слов для повторения';
+  $('.due-link').disabled = !due.length;
+  $('[data-act="home-notifications"]').classList.toggle('has-due', due.length > 0);
+}
+
+function lastMaterial() {
+  // Before the resume button existed, lessons were tracked by timestamp.
+  const saved = STATE.lastMaterial;
+  const id = saved?.id || Object.keys(STATE.lessonsRead || {}).sort((a,b) => STATE.lessonsRead[b] - STATE.lessonsRead[a])[0];
+  if (!id) return null;
+  if (saved?.type === 'unit') {
+    const item = findUnit(id);
+    if (!item || item.book.locked || item.part.locked || item.unit.locked || !item.unit.words?.length) return null;
+    return { type: 'unit', id, book: item.book, title: item.unit.name || `Вахьда ${item.unit.num}` };
+  }
+  const book = BOOKS.find(b => !b.locked && b.parts?.some(p => p.id === id && !p.locked));
+  if (!book || !LESSONS[id]) return null;
+  return { type: 'lesson', id, book, title: LESSONS[id].title };
 }
 
 function renderHome() {
-  const hour = new Date().getHours();
-  const greet = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 17 ? 'Добрый день' : 'Добрый вечер';
-  const name = STATE.settings.greetingName;
-  $('#hero-greeting').textContent = name ? `${greet}, ${name}!` : greet + '!';
-  const due = dueTodayCount();
-  $('#hero-due').textContent = due;
-  $('#hero-today').textContent = STATE.days[todayKey()]?.reviews || 0;
-  $('#hero-streak').textContent = STATE.streak.current;
-  $('#hero-subtitle').textContent = reviewMessage(due);
-  $('[data-act="home-notifications"]').classList.toggle('has-due', due > 0);
-
-  // Недавно открытые книги идут первыми. Остальные всегда доступны в ленте.
-  const ids = new Set([...(STATE.recentBooks || []), ...Object.keys(HOME_BOOKS), ...BOOKS.map(b => b.id)]);
+  const name = String(STATE.settings.greetingName || '').trim();
+  $('#hero-name').textContent = name ? ', ' + name : '';
+  updateDailyPanel();
+  const material = lastMaterial();
+  $('.home-resume').hidden = !material;
+  if (material) {
+    const title = HOME_BOOKS[material.book.id]?.[0] || material.book.title;
+    $('#resume-title').textContent = `${title} · ${material.title}`;
+  }
+  const ids = new Set([...(STATE.recentBooks || []), 'nav40', 'ajur', 'bina', ...BOOKS.map(b => b.id)]);
   const shelf = $('#home-library');
   shelf.innerHTML = [...ids].map(findBook).filter(Boolean).map(homeBookTile).join('');
   shelf.scrollLeft = 0;
+}
 
-  const words = allWords();
-  const learned = words.filter(w => STATE.cards[keyOf(w.ar, w.ru)]?.flags?.learned).length;
-  const percent = words.length ? Math.round(100 * learned / words.length) : 0;
-  $('#home-percent').textContent = percent + '%';
-  $('#home-percent').style.setProperty('--done', percent + '%');
-  $('#home-learned').textContent = `Изучено ${learned} из ${words.length} слов`;
+function resumeLesson() {
+  const material = lastMaterial();
+  if (!material) { renderHome(); return; }
+  BOOK_ID = material.book.id;
+  if (material.type === 'unit') openUnit(material.id);
+  else openLesson(material.id);
 }
 
 function showReminders() {
@@ -5482,7 +5521,7 @@ function renderLearn() {
     </button>
   </div>
 
-  <div class="section-head" style="margin-top:8px"><span class="eyebrow">Инструменты</span></div>
+  <div class="section-head" id="learn-tools-heading" style="margin-top:8px"><span class="eyebrow">Инструменты</span></div>
   <div class="list-group" style="margin:0 16px">
     <button type="button" class="list-item" data-act="open-translate">
       <div class="li-icon ico-brand"><svg viewBox="0 0 24 24"><path d="M3 5h12M9 3v2M5 8l4 4M21 12l-4 4m0 0l4 4m-4-4H7"/></svg></div>
@@ -5502,6 +5541,7 @@ function renderLearn() {
   </div>`;
 
   $('#learn-list').innerHTML = html;
+  updateToolVisibility();
 }
 
 /* BOOKS */
@@ -5757,8 +5797,7 @@ function openPart(id) {
   const p = findPart(BOOK_ID, id);
   if (!p || p.locked) { toast('Скоро'); return; }
   if (LESSONS[id]) {
-    LESSON_ID = id;
-    navigate('s-lesson');
+    openLesson(id);
     return;
   }
   PART_ID = id; navigate('s-units');
@@ -5791,6 +5830,8 @@ function renderUnits() {
 function openUnit(id) {
   const f = findUnit(id);
   if (!f || f.unit.locked || !(f.unit.words || []).length) { toast('Скоро'); return; }
+  STATE.lastMaterial = { type: 'unit', id };
+  saveState();
   UNIT_ID = id; UNIT_FILTER = 'all'; navigate('s-unit');
 }
 
@@ -6132,7 +6173,11 @@ function renderStats() {
   let wk = 0;
   for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); wk += (STATE.days[todayKey(d)]?.reviews || 0); }
   $('#k-week-total').textContent = `${wk} за неделю`;
-  $('#k-vocab').textContent = allWords().length;
+  const words = allWords();
+  const learned = words.filter(w => STATE.cards[keyOf(w.ar, w.ru)]?.flags?.learned).length;
+  $('#k-vocab').textContent = words.length;
+  $('#home-learned').textContent = `Изучено ${formatCount(learned)} из ${formatCount(words.length)} слов`;
+  $('.vocab-progress .daily-track i').style.width = (words.length ? 100 * learned / words.length : 0) + '%';
   $('#k-hard-n').textContent = Object.values(STATE.cards).filter(c => c.flags.hard).length;
   const achOpened = Object.keys(STATE.achievements || {}).length;
   $('#ach-progress').textContent = `${achOpened} из ${ACHIEVEMENTS.length} открыто`;
@@ -6217,7 +6262,7 @@ function renderSettings() {
 /* ===== THEME ==================================================== */
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
-  $('meta[name="theme-color"]').content = t === 'dark' ? '#082d26' : '#f6f5f1';
+  $('meta[name="theme-color"]').content = t === 'dark' ? '#0b1c17' : '#F5F5F0';
   STATE.settings.theme = t;
   saveState();
 }
@@ -6272,8 +6317,8 @@ function checkDueNotify(force = false) {
   saveState();
   try {
     new Notification('Rawdat At-Tullab', {
-      body: `${due} ${pluralWords(due)} ждут повторения`,
-      icon: 'icons/logo.PNG',
+      body: reviewMessage(due),
+      icon: 'icons/app-192.png',
     });
   } catch(e) {}
 }
@@ -6480,6 +6525,10 @@ function resetData() {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-go],[data-back],[data-rate],[data-filter],[data-sf],[data-mix-src]');
   if (!t) return;
+  if (e.isTrusted && t.matches('.nav-btn,[data-act="start-daily"],[data-rate]') &&
+      navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    navigator.vibrate(8);
+  }
   if (t.hasAttribute('data-back')) { back(); return; }
   const go = t.getAttribute('data-go');
   if (go) { navigate(go); return; }
@@ -6515,12 +6564,14 @@ document.addEventListener('click', e => {
     case 'coming-soon': toast('Скоро'); break;
     case 'go-books': navigate('s-books'); break;
     case 'home-search':
-    case 'home-favorites':
+    case 'book-favorites':
       SEARCH_Q = '';
-      SEARCH_FILTER = act === 'home-favorites' ? 'fav' : 'all';
+      SEARCH_FILTER = act === 'book-favorites' ? 'fav' : 'all';
       navigate('s-search');
       if (act === 'home-search') $('#search-input').focus();
       break;
+    case 'start-daily': startDailyReview(); break;
+    case 'resume-lesson': resumeLesson(); break;
     case 'home-notifications': showReminders(); break;
     case 'go-search': navigate('s-search'); break;
 case 'open-achievements': navigate('s-achievements'); break;
@@ -10471,6 +10522,7 @@ let LESSON_ID = null;
 
 function openLesson(partId) {
   LESSON_ID = partId;
+  STATE.lastMaterial = { type: 'lesson', id: partId };
   if (!STATE.lessonsRead) STATE.lessonsRead = {};
   STATE.lessonsRead[partId] = now();
   markActivity();
@@ -10650,7 +10702,13 @@ navigate('s-home', { stack: false });
 checkAchievements(true);
 checkDueNotify();
 setInterval(() => checkDueNotify(), 10 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDueNotify(); });
+function refreshHomeCounts() {
+  if (!document.hidden && currentScreen()?.id === 's-home') updateDailyPanel();
+}
+setInterval(refreshHomeCounts, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { refreshHomeCounts(); checkDueNotify(); }
+});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -10661,23 +10719,27 @@ const TRANSLATE_PROXY_URL = 'https://rawdatru.z7gf59b4cn.workers.dev';
 
 // Включение/выключение отдельных функций из админ-панели (например, если
 // кончился баланс на API языковой модели) — без публикации новой версии
-// сайта. Отсутствующий ключ = функция включена (fail-open).
+// сайта. Сарф показываем только после явного включения в админ-панели.
 let FEATURE_FLAGS = {};
+function updateToolVisibility() {
+  const tools = ['translate', 'irab', 'sarf'];
+  const visible = tools.filter(key => key === 'sarf' ? FEATURE_FLAGS[key] === true : FEATURE_FLAGS[key] !== false);
+  for (const key of tools) {
+    $$('[data-act="open-' + key + '"]').forEach(button => { button.hidden = !visible.includes(key); });
+  }
+  $('.study-tools').hidden = !visible.length;
+  const heading = $('#learn-tools-heading');
+  if (heading) {
+    heading.hidden = !visible.length;
+    heading.nextElementSibling.hidden = !visible.length;
+  }
+}
 (function loadFeatureFlags() {
   fetch(`${TRANSLATE_PROXY_URL}/flags/get`)
     .then(r => r.json())
     .then(flags => {
       FEATURE_FLAGS = flags || {};
-      const MAP = { translate: 'open-translate', irab: 'open-irab', sarf: 'open-sarf' };
-      for (const key in MAP) {
-        if (FEATURE_FLAGS[key] !== false) continue;
-        const btn = document.querySelector(`[data-act="${MAP[key]}"]`);
-        if (!btn) continue;
-        btn.classList.add('maintenance');
-        btn.disabled = true;
-        const label = btn.querySelector('.quick-tool-label');
-        if (label) label.insertAdjacentHTML('afterend', '<div class="quick-tool-sub">Недоступно</div>');
-      }
+      updateToolVisibility();
       if (FEATURE_FLAGS.donate === false) {
         document.getElementById('donate-section-head')?.style.setProperty('display', 'none');
         document.getElementById('donate-section')?.style.setProperty('display', 'none');
@@ -10719,7 +10781,7 @@ let FEATURE_FLAGS = {};
       toast(a.text);
       if (STATE.settings?.notifications && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          const n = new Notification('Rawdat At-Tullab', { body: a.text, icon: 'icons/logo.PNG' });
+          const n = new Notification('Rawdat At-Tullab', { body: a.text, icon: 'icons/app-192.png' });
           if (a.url) n.onclick = () => openSafeExternal(a.url);
         } catch (e) {}
       }
