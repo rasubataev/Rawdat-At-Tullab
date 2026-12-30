@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icons/app-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="byy-reader.css">
 
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -165,6 +166,24 @@
   </section>
 
   <!-- ===================== PARTS ===================== -->
+
+  <section id="s-byy-menu" class="screen hidden reader-screen">
+<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title">Байна йадайк</span><div style="width:38px"></div></div>
+<div class="reader-menu-intro"><div class="reader-menu-ar" dir="rtl" lang="ar">الْعَرَبِيَّةُ بَيْنَ يَدَيْكَ</div><p>Выбери, чем хочешь заниматься</p></div>
+<div class="reader-menu">
+<button type="button" class="reader-menu-card" data-act="byy-words"><span class="reader-menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12M6 9h7M6 13h5"/></svg></span><span class="reader-menu-body"><strong>Слова и повторение</strong><small>Карточки, тесты, прогресс</small></span><span class="reader-chevron">›</span></button>
+<button type="button" class="reader-menu-card" data-act="byy-reading"><span class="reader-menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15M6 8h3M15 8h3M6 12h3M15 12h3"/></svg></span><span class="reader-menu-body"><strong>Тексты для чтения</strong><small>Читай с переводом слов и фраз</small></span><span class="reader-chevron">›</span></button>
+</div>
+</section><section id="s-byy-reading" class="screen hidden reader-screen">
+<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title">Тексты для чтения</span><div style="width:38px"></div></div>
+<div id="byy-reading-index" class="reader-volume-list"></div>
+</section><section id="s-byy-reading-units" class="screen hidden reader-screen">
+<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title" id="byy-reading-units-title">Том</span><div style="width:38px"></div></div>
+<div id="byy-reading-units" class="reader-units-list"></div>
+</section><section id="s-byy-reader" class="screen hidden reader-screen">
+<div class="topbar"><button type="button" class="icon-btn" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="topbar-title" id="byy-reader-title">Чтение</span><div style="width:38px"></div></div>
+<div id="byy-reading-content"></div>
+</section>
 
   <section id="s-parts" class="screen hidden">
     <div class="topbar">
@@ -845,6 +864,7 @@
 <script src="word-vowels.js"></script>
 <script src="word-relations.js"></script>
 <script src="verb-pairs.js"></script>
+<script src="byy-reader.js"></script>
 <script src="app.js"></script>
 
 </body>

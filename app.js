@@ -5319,6 +5319,7 @@ function navigate(screenId, { stack = true } = {}) {
   const tabMap = {
     's-home': 'home', 's-learn': 'learn',
     's-books': 'books', 's-parts': 'books', 's-units': 'books', 's-unit': 'books',
+    's-byy-menu': 'books', 's-byy-reading': 'books', 's-byy-reading-units': 'books', 's-byy-reader': 'books',
     's-lesson': 'books', 's-practice': 'books', 's-dua': 'books',
     's-decks': 'learn', 's-deck': 'learn',
     's-hard': 'learn', 's-mix': 'learn', 's-search': 'learn', 's-pdf': 'books', 's-links': 'learn',
@@ -5356,6 +5357,9 @@ function runScreenRender(id) {
     case 's-learn': renderLearn(); break;
     case 's-books': renderBooks(); break;
     case 's-parts': renderParts(); break;
+    case 's-byy-reading': RawdatReader.renderIndex(findBook('byy'), openReadingPart); break;
+    case 's-byy-reading-units': RawdatReader.renderUnits(findPart('byy', READING_PART_ID), openReadingUnit); break;
+    case 's-byy-reader': RawdatReader.render(READING_UNIT_ID); break;
     case 's-units': renderUnits(); break;
     case 's-unit': renderUnit(); break;
     case 's-decks': renderDecks(); break;
@@ -5626,6 +5630,15 @@ function renderBooks() {
 
 
 let BOOK_ID = null, PART_ID = null, UNIT_ID = null;
+let READING_PART_ID = null, READING_UNIT_ID = null;
+function openReadingPart(id) {
+  if (!findPart('byy', id)) return;
+  READING_PART_ID = id; navigate('s-byy-reading-units');
+}
+function openReadingUnit(id) {
+  if (!RawdatReader.has(id)) return;
+  READING_UNIT_ID = id; navigate('s-byy-reader');
+}
 let PDF_BOOK_ID = null, PDF_SOURCE = 'book', PDF_OBJ_URL = null, PDF_DOC = null, PDF_OBSERVER = null;
 let PDF_RENDER_TOKEN = 0;
 
@@ -5816,13 +5829,23 @@ function openBook(id) {
   STATE.recentBooks = [id, ...STATE.recentBooks.filter(r => r !== id)].slice(0, 4);
   saveState();
   BOOK_ID = id;
-  navigate('s-parts');
+  navigate(id === 'byy' ? 's-byy-menu' : 's-parts');
 }
 
 
 function renderParts() {
   const b = findBook(BOOK_ID); if (!b) return;
-  $('#parts-title').textContent = b.title;
+  $('#parts-title').textContent = b.id === 'byy' ? 'Слова и повторение' : b.title;
+  const list = $('#parts-list');
+  list.classList.toggle('reader-volume-list', b.id === 'byy');
+  if (b.id === 'byy') {
+    RawdatReader.renderVolumes(b, list, openPart, p => {
+      const words = (p.units || []).flatMap(u => u.words || []);
+      const learned = words.filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
+      return {label: learned + '/' + words.length + ' выучено', pct: words.length ? Math.round(learned / words.length * 100) : 0};
+    });
+    return;
+  }
   $('#parts-list').innerHTML = (b.parts || []).map(p => {
     const locked = !!p.locked;
     const total = (p.units || []).reduce((s, u) => s + (u.words?.length || 0), 0);
@@ -5855,7 +5878,7 @@ function openPart(id) {
 
 function renderUnits() {
   const b = findBook(BOOK_ID), p = findPart(BOOK_ID, PART_ID); if (!p) return;
-  $('#units-title').textContent = `${b?.title || ''} · ${p.title}`;
+  $('#units-title').textContent = b?.id === 'byy' ? RawdatReader.volumeLabel(p) : `${b?.title || ''} · ${p.title}`;
   $('#units-list').innerHTML = (p.units || []).map(u => {
     const locked = !!u.locked || !(u.words || []).length;
     const total = (u.words || []).length;
@@ -5891,7 +5914,7 @@ function renderUnit() {
   const { book, part, unit } = f;
   $('#unit-title').textContent = `Вахьда ${unit.num}`;
   $('#unit-name').textContent = unit.name || '';
-  $('#unit-eyebrow').textContent = `${book.title} · ${part.title}`;
+  $('#unit-eyebrow').textContent = book.id === 'byy' ? RawdatReader.volumeLabel(part) : `${book.title} · ${part.title}`;
   const total = (unit.words || []).length;
   const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
   const pct = total ? Math.round(learned / total * 100) : 0;
@@ -6640,6 +6663,8 @@ document.addEventListener('click', e => {
 
     case 'version-tap': versionTap(); break;
     case 'open-book': openBook(t.dataset.book); break;
+    case 'byy-words': BOOK_ID='byy'; navigate('s-parts'); break;
+    case 'byy-reading': BOOK_ID='byy'; navigate('s-byy-reading'); break;
     case 'open-part': openPart(t.dataset.part); break;
     case 'open-lesson': openLesson(t.dataset.lesson); break;
     case 'open-unit': openUnit(t.dataset.unit); break;
