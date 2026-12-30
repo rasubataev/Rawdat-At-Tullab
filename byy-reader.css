@@ -120,3 +120,13 @@ body.reader-open{padding-bottom:0}
 .reader-popup-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;border-top:1px solid rgba(100,130,110,.14);margin-top:2px;padding-top:1px}
 
 #s-byy-reader{--font-ar-classic:"Rawdat Amiri","Noto Naskh Arabic","Amiri","SF Arabic",serif}
+
+/* Dialogue mode uses book-style speaker labels, never chat bubbles. */
+#s-byy-reader .reader-dialogue-turn{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:baseline;gap:12px;direction:rtl;margin:0 0 15px}
+#s-byy-reader .reader-dialogue-speaker{font:700 calc(var(--reader-font-size) - 5px)/1.8 var(--font-ar-classic);color:var(--reader-accent);white-space:nowrap;text-align:right}
+#s-byy-reader .reader-dialogue-line{margin:0;text-align:right;text-align-last:right;min-width:0;line-height:1.9}
+#s-byy-reader .reader-dialogue-turn:nth-of-type(even) .reader-dialogue-speaker{color:var(--reader-ink)}
+#s-byy-reader .reader-dialogue-turn:nth-of-type(odd){padding-top:7px}
+.reader-translation-speaker{color:var(--reader-accent);font-weight:750}
+@media(min-width:650px){#s-byy-reader .reader-dialogue-turn{grid-template-columns:110px minmax(0,1fr);gap:22px;margin-bottom:16px}}
+@media(max-width:350px){#s-byy-reader .reader-dialogue-turn{grid-template-columns:60px minmax(0,1fr);gap:8px}}
