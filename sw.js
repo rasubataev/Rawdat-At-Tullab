@@ -1,22 +1,23 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v14-navigation-hotfix';
+const CACHE_VERSION = 'v15-versioned-shell';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js', 'word-vowels.js', 'word-relations.js', 'verb-pairs.js', 'ajur-reading.js', 'byy-reader.js', 'byy-reader.css', 'style.css', 'manifest.json',
+const SHELL_FILES = ['./', 'index.html', 'app.js?v=15', 'word-vowels.js?v=15', 'word-relations.js?v=15', 'verb-pairs.js?v=15', 'ajur-reading.js?v=15', 'byy-reader.js?v=15', 'byy-reader.css?v=15', 'style.css?v=15', 'manifest.json',
   'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2', 'fonts/amiri.css',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
   'icons/home/dua-student.webp', 'icons/home/fikh.webp', 'icons/home/sira.webp',
   'icons/home/muqaddama.webp']
   .map(path => new URL(path, self.registration.scope).href);
+const SHELL_PATHS = new Set(SHELL_FILES.map(value => { const url = new URL(value); return url.origin + url.pathname; }));
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_FILES))
+    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_FILES.map(url => new Request(url, {cache: 'reload'}))))
   );
   self.skipWaiting();
 });
@@ -51,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.pdf') || request.headers.has('range')) return;
 
   // Ядро приложения: сначала сеть (чтобы обновления доходили сразу), при офлайне — кэш
-  if (url.origin === self.location.origin && (request.mode === 'navigate' || SHELL_FILES.includes(url.origin + url.pathname))) {
+  if (url.origin === self.location.origin && (request.mode === 'navigate' || SHELL_PATHS.has(url.origin + url.pathname))) {
     event.respondWith(networkFirst(request));
     return;
   }
@@ -66,7 +67,7 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    const fresh = await fetch(request);
+    const fresh = await fetch(request, {cache:'reload'});
     if (fresh.ok && fresh.status === 200) {
       await cache.put(request, fresh.clone()).catch(() => {});
     }
