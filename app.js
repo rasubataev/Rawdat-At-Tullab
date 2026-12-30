@@ -4804,6 +4804,7 @@ function keyOf(ar, ru = '') {
 
 /* ===== STORE ==================================================== */
 const SK = 'dhp.v3';
+let ACTIVE_STATE_KEY = SK;
 
 function defaultState() {
   return {
@@ -4867,7 +4868,7 @@ function migrateState(p) {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(SK);
+    const raw = localStorage.getItem(ACTIVE_STATE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
       if (p && p.version >= 2) {
@@ -4889,7 +4890,8 @@ const saveState = (s = STATE) => {
   SAVE_T = setTimeout(() => saveStateSync(s), 80);
 };
 const saveStateSync = (s = STATE) => {
-  try { localStorage.setItem(SK, JSON.stringify(s)); } catch(e) {}
+  try { localStorage.setItem(ACTIVE_STATE_KEY, JSON.stringify(s)); } catch(e) {}
+  window.RawdatAccount?.onStateSaved(s);
 };
 
 STATE = loadState();
@@ -5870,10 +5872,10 @@ let PENDING_RESTORE_DATA = null;
 /* ===== РЕЗЕРВНАЯ КОПИЯ (по коду, без аккаунта) =================== */
 const BACKUP_CODE_KEY = 'dhp_backup_code';
 function getBackupCode() {
-  try { return localStorage.getItem(BACKUP_CODE_KEY) || ''; } catch { return ''; }
+  try { return localStorage.getItem(ACTIVE_STATE_KEY === SK ? BACKUP_CODE_KEY : BACKUP_CODE_KEY + '.' + ACTIVE_STATE_KEY) || ''; } catch { return ''; }
 }
 function setBackupCode(code) {
-  try { localStorage.setItem(BACKUP_CODE_KEY, code); } catch {}
+  try { localStorage.setItem(ACTIVE_STATE_KEY === SK ? BACKUP_CODE_KEY : BACKUP_CODE_KEY + '.' + ACTIVE_STATE_KEY, code); } catch {}
 }
 
 async function backupSave() {
@@ -6471,7 +6473,7 @@ function renderMergeDeckList() {
 
 function resetData() {
   if (!confirm('Удалить весь прогресс? Это необратимо.')) return;
-  [SK, 'dhp.v2', 'dhp_hard', 'dhp_decks', 'dhp_studied'].forEach(k => localStorage.removeItem(k));
+  (ACTIVE_STATE_KEY === SK ? [SK, 'dhp.v2', 'dhp_hard', 'dhp_decks', 'dhp_studied'] : [ACTIVE_STATE_KEY]).forEach(k => localStorage.removeItem(k));
   STATE = defaultState(); saveState(); applyTheme('light');
   navigate('s-home', { stack: false }); renderHome(); toast('Прогресс сброшен');
 }
