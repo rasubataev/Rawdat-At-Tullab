@@ -1,11 +1,11 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v8-relations';
+const CACHE_VERSION = 'v10-vowels';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js', 'word-relations.js', 'style.css', 'manifest.json',
+const SHELL_FILES = ['./', 'index.html', 'app.js', 'word-vowels.js', 'word-relations.js', 'style.css', 'manifest.json',
   'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
