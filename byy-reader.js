@@ -1,4 +1,4 @@
-/* Rawdat — offline interactive Arabic reading. Original demonstration, not a quotation from the textbook. */
+/* Rawdat — offline interactive reading. BYY demo is original; Ajurrumiyya data comes from the user's PDF. */
 (function(root){
   'use strict';
   const DATA = {
@@ -108,7 +108,7 @@
       cursor+=sentence.t.length;
     }
     if(!selected.length)return null;
-    return {ar:selected.map(x=>x.ar).join(' '),text:selected.map(x=>x.text).join(' '),kind:selected.length===1?selected[0].kind:selected.every(x=>x.full)?'Предложения':'Выбранный фрагмент'};
+    return {ar:selected.map(x=>x.ar).join(' '),text:selected.map(x=>x.text).join(' '),kind:selected.length===1?selected[0].kind:selected.some(x=>x.kind.includes('контекст'))?'Перевод в контексте':selected.every(x=>x.full)?'Предложения':'Выбранный фрагмент'};
   }
 
   // Reader settings are independent of the application's theme.
