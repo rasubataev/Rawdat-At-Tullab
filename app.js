@@ -4817,7 +4817,18 @@ for (const pair of window.RAWDAT_VERB_PAIRS || []) {
 for (const p of BOOKS.find(b => b.id === 'byy')?.parts || []) for (const u of p.units || [])
   if (u.words) u.words = u.words.map(w => VERB_PAIR_ALIASES.get(rawPair(...w))?.combined || w);
 /* ===== VERIFIED BAYNA YADAYK VOCABULARY ===== */
-const VERIFIED_VOCAB = window.RAWDAT_VERIFIED_VOCAB || {};
+
+// Context corrections are unit-specific. Keep the published word/card identifiers
+// and prior translation as an alias so the existing study history remains valid.
+const BYY_CONTEXT = window.RAWDAT_BYY_CONTEXT || {translations:[],groups:[]};
+const CONTEXT_PATCHES = new Map((BYY_CONTEXT.translations||[]).map(p=>[p.unit+'\u001f'+rawPair(p.ar,p.ru),p]));
+const VERIFIED_VOCAB = Object.fromEntries(Object.entries(window.RAWDAT_VERIFIED_VOCAB||{}).map(([uid,entry])=>[uid,{...entry,words:entry.words.map(row=>{
+  const [ar,ru,id,oldPairs]=row,p=CONTEXT_PATCHES.get(uid+'\u001f'+rawPair(ar,ru));
+  return p && p.newRu && (p.newRu!==ru||p.newAr&&p.newAr!==ar) ? [p.newAr||ar,p.newRu,id,[...(oldPairs||[]),[ar,ru]]] : row;
+})}]));
+const CONTEXT_RELATION_SKIP=new Set((BYY_CONTEXT.translations||[]).filter(p=>p.newSense).map(p=>rawPair(p.newAr||p.ar,p.newRu)));
+const NUMBER_DIRECT=new Map(), NUMBER_REPLACE=new Map(), NUMBER_SOURCES=new Map(), NUMBER_SHARED=new Map();
+
 const VERIFIED_PAIR_IDS = new Map(), VERIFIED_LEGACY_IDS = new Map(), VERIFIED_CANONICAL = new Map();
 const VERIFIED_NEW_KEYS = new Set(), VERIFIED_RELATION_KEYS = new Map(), VERIFIED_OLD_BOOK_IDS = new Set();
 function legacyVocabKey(ar,ru='') {
@@ -4847,11 +4858,71 @@ for(const part of verifiedBookParts)for(const unit of part.units||[]){
   const entry=VERIFIED_VOCAB[unit.id];
   if(entry?.words?.length)unit.words=entry.words.map(w=>[w[0],w[1]]);
 }
-function verifiedVocabInfo(ar,ru=''){
+
+function baseVerifiedVocabInfo(ar,ru=''){
   const k=rawPair(ar,ru),id=VERIFIED_PAIR_IDS.get(k)||VERIFIED_LEGACY_IDS.get(legacyVocabKey(ar,ru));
   if(!id)return null;
   const word=VERIFIED_NEW_KEYS.has(k)?[ar,ru]:VERIFIED_CANONICAL.get(id);
   return word?{id,word}:null;
+}
+function sourceNumberId(ar,ru){
+  return baseVerifiedVocabInfo(ar,ru)?.id||legacyVocabKey(ar,ru);
+}
+// The source rows stay intact in the verified data. Merge only author-reviewed
+// singular/plural sets within the same unit, in the first source row's position.
+const numberOccurrences=new Map(), numberConsumed=new Map(), numberGoals=new Map(), numberUnitPlans=new Map();
+for(const book of BOOKS)for(const part of book.parts||[])for(const unit of part.units||[])
+ for(const w of unit.words||[]){const id=sourceNumberId(...w);numberOccurrences.set(id,(numberOccurrences.get(id)||0)+1);}
+for(const group of BYY_CONTEXT.groups||[]){
+ const unit=verifiedBookParts.flatMap(p=>p.units||[]).find(u=>u.id===group.unit);
+ if(!unit||!Array.isArray(group.members)||group.members.length<2)continue;
+ const indices=group.members.map(([ar,ru])=>{
+   const patch=CONTEXT_PATCHES.get(group.unit+'\u001f'+rawPair(ar,ru));
+   return unit.words.findIndex(w=>(w[0]===ar||w[0]===patch?.newAr)&&(w[1]===ru||w[1]===patch?.newRu));
+ });
+ if(indices.some(i=>i<0)||new Set(indices).size!==indices.length)continue;
+ const plan=numberUnitPlans.get(unit.id)||new Map();
+ if(indices.some(i=>plan.has(i)))continue;
+ const forms=indices.map(i=>unit.words[i]),members=forms.map(w=>sourceNumberId(...w));
+ if(new Set(members).size!==members.length)continue;
+ const word=[group.ar||forms.map(w=>singleVocabDisplay(...w)).join(' / '),group.ru&&group.members.every((w,i)=>w[1]===forms[i][1])?group.ru:forms.map(w=>w[1]).join(' / ')];
+ const id=NUMBER_DIRECT.get(rawPair(...word))?.id||'p:n:'+JSON.stringify(members);
+ const info={id,word}; NUMBER_DIRECT.set(rawPair(...word),info);
+ NUMBER_SOURCES.set(id,[...new Set([...(NUMBER_SOURCES.get(id)||[]),...members])]);
+ VERIFIED_RELATION_KEYS.set(id,new Set([...(VERIFIED_RELATION_KEYS.get(id)||[]),...members.flatMap(m=>[...(VERIFIED_RELATION_KEYS.get(m)||[])])]));
+ for(let j=0;j<members.length;j++){
+  const m=members[j];
+  numberConsumed.set(m,(numberConsumed.get(m)||0)+1);
+  if(!numberGoals.has(m))numberGoals.set(m,new Set());
+  numberGoals.get(m).add(id);
+  VERIFIED_RELATION_KEYS.get(id).add(rawPair(...forms[j]));
+ }
+ const first=Math.min(...indices);
+ for(const i of indices)plan.set(i,i===first?word:null);
+ numberUnitPlans.set(unit.id,plan);
+}
+for(const part of verifiedBookParts)for(const unit of part.units||[]){
+ const plan=numberUnitPlans.get(unit.id);
+ if(plan)unit.words=unit.words.flatMap((w,i)=>plan.has(i)?(plan.get(i)?[plan.get(i)]:[]):[w]);
+}
+for(const [source,goals] of numberGoals){
+ // Other occurrences, including in another unit, must keep their independent
+ // cards. If all occurrences merged into one destination we redirect the old ID.
+ if(goals.size===1 && numberConsumed.get(source)===numberOccurrences.get(source))
+   NUMBER_REPLACE.set(source,[...goals][0]);
+ else for(const dest of goals){
+   if(!NUMBER_SHARED.has(dest))NUMBER_SHARED.set(dest,new Set());
+   NUMBER_SHARED.get(dest).add(source);
+ }
+}
+const NUMBER_BY_ID=new Map([...NUMBER_DIRECT.values()].map(v=>[v.id,v]));
+const NUMBER_EXISTING=new Set((BYY_CONTEXT.existing||[]).map(w=>rawPair(...w)));
+function numberPairCard(ar,ru){return NUMBER_BY_ID.has(keyOf(ar,ru))||NUMBER_EXISTING.has(rawPair(ar,ru));}
+function verifiedVocabInfo(ar,ru=''){
+  const direct=NUMBER_DIRECT.get(rawPair(ar,ru));
+  if(direct)return direct;
+  const base=baseVerifiedVocabInfo(ar,ru),source=base?.id||legacyVocabKey(ar,ru),dest=NUMBER_REPLACE.get(source);
+  return (dest&&NUMBER_BY_ID.get(dest))||base;
 }
 function canonicalVocabPair(ar,ru=''){
   return verifiedVocabInfo(ar,ru)?.word||VERB_PAIR_ALIASES.get(rawPair(ar,ru))?.combined||[ar,ru];
@@ -4906,6 +4977,18 @@ function blankCard(id, ar, ru) {
 
 // Older versions keyed cards by Arabic alone. Preserve the actual stored
 // answer and its progress; never credit a different answer automatically.
+function combineVocabProgress(card,previous,id,ar,answer,safeMerge){
+  const latest = (card.last || 0) >= (previous.last || 0) ? card : previous;
+  return safeMerge ? { ...latest,ar,ru:answer,id,
+    due: Math.min(card.due || 0, previous.due || 0),
+    interval: Math.min(card.interval || 0, previous.interval || 0),
+    reps: Math.min(card.reps || 0, previous.reps || 0),
+    ease: Math.min(card.ease || 2.5, previous.ease || 2.5),
+    lapses: Math.max(card.lapses || 0, previous.lapses || 0),
+    flags: {...latest.flags, fav: !!(card.flags.fav || previous.flags.fav),
+      hard: !!(card.flags.hard || previous.flags.hard), learned: !!(card.flags.learned && previous.flags.learned)}
+  } : { ...latest, flags: { ...latest.flags, fav: !!(card.flags.fav || previous.flags.fav) } };
+}
 function migrateState(p) {
   const migrated = { ...defaultState(), ...p, version: 4 };
   const oldCards = p.cards && typeof p.cards === 'object' ? p.cards : {};
@@ -4934,7 +5017,7 @@ function migrateState(p) {
     const verified=verifiedVocabInfo(old.ar,ru);
     const id = verified?.id||keyOf(old.ar, ru);
     const [ar, answer] = canonicalVocabPair(old.ar,ru);
-    if(verified&&(oldId!==id||VERIFIED_MERGE_IDS.has(id))&&!vocabLegacy[oldId])vocabLegacy[oldId]={...old,ru};
+    if(verified&&(oldId!==id||VERIFIED_MERGE_IDS.has(id)||CONTEXT_RELATION_SKIP.has(rawPair(ar,answer))&&rawPair(old.ar,ru)!==rawPair(ar,answer))&&!vocabLegacy[oldId])vocabLegacy[oldId]={...old,ru};
     if (pair && rawPair(old.ar, ru) !== rawPair(...pair.combined)) {
       const rawId = 'p:' + rawPair(old.ar, ru);
       if (!legacy[rawId] || (old.last || 0) >= (legacy[rawId].last || 0)) legacy[rawId] = {...old, ru};
@@ -4946,16 +5029,19 @@ function migrateState(p) {
     else {
       // A stale tab may have written a second copy of this exact pair.
       // Keep the most recent schedule and the favorite from either copy.
-      const latest = (card.last || 0) >= (previous.last || 0) ? card : previous;
-      cards[id] = (pair||verified) ? { ...latest,ar,ru:answer,id,
-        due: Math.min(card.due || 0, previous.due || 0),
-        interval: Math.min(card.interval || 0, previous.interval || 0),
-        reps: Math.min(card.reps || 0, previous.reps || 0),
-        ease: Math.min(card.ease || 2.5, previous.ease || 2.5),
-        lapses: Math.max(card.lapses || 0, previous.lapses || 0),
-        flags: {...latest.flags, fav: !!(card.flags.fav || previous.flags.fav),
-          hard: !!(card.flags.hard || previous.flags.hard), learned: !!(card.flags.learned && previous.flags.learned)}
-      } : { ...latest, flags: { ...latest.flags, fav: !!(card.flags.fav || previous.flags.fav) } };
+      cards[id]=combineVocabProgress(card,previous,id,ar,answer,!!(pair||verified));
+    }
+  }
+  // Some forms also occur as separate entries elsewhere. Preserve their
+  // original cards and seed the new combined one only on first migration.
+  for(const [id,sources] of NUMBER_SHARED){
+    if(oldCards[id])continue;
+    const info=NUMBER_BY_ID.get(id);if(!info)continue;
+    for(const source of sources){
+      const previous=cards[source];if(!previous)continue;
+      const [ar,answer]=info.word;
+      const seed={...blankCard(id,ar,answer),...previous,id,ar,ru:answer,flags:{...previous.flags}};
+      cards[id]=cards[id]?combineVocabProgress(seed,cards[id],id,ar,answer,true):seed;
     }
   }
   migrated.cards = cards;
@@ -4971,7 +5057,7 @@ function loadState() {
       const p = JSON.parse(raw);
       if (p && p.version >= 2) {
         const s = migrateState(p);
-        if (p.version !== 4 || Object.keys(p.cards || {}).some(id => !id.startsWith('p:') || !s.cards[id] || s.cards[id].ar !== p.cards[id]?.ar || s.cards[id].ru !== p.cards[id]?.ru)) saveStateSync(s);
+        if (p.version !== 4 || Object.keys(s.cards).length!==Object.keys(p.cards||{}).length || Object.keys(p.cards || {}).some(id => !id.startsWith('p:') || !s.cards[id] || s.cards[id].ar !== p.cards[id]?.ar || s.cards[id].ru !== p.cards[id]?.ru)) saveStateSync(s);
         return s;
       }
     }
@@ -5193,6 +5279,7 @@ function renderNextCard() {
   fc.classList.remove('revealed');
   $('#rate-row').style.visibility = 'hidden';
   $('#flip-btn').style.display = '';
+  const formLabel=$('#fc-form-label');if(formLabel)formLabel.hidden=!numberPairCard(c.ar,c.ru);
   $('#fc-arabic').textContent = vocabDisplay(c.ar, c.ru) || '--';
   $('#fc-translation').textContent = c.ru || '--';
   const relBtn = $('#word-rel-btn'); if (relBtn) {
@@ -6028,6 +6115,7 @@ function renderUnit() {
 // Дополнительные лексические сведения не меняют исходные карточки и сроки SRS.
 const BYY_RELATIONS_KEYS = new Set((BOOKS.find(b => b.id === 'byy')?.parts || []).flatMap(p => (p.units || []).flatMap(u => (u.words || []).map(w => keyOf(w[0], w[1])))));
 function wordRelations(ar, ru) {
+  if(CONTEXT_RELATION_SKIP.has(rawPair(ar,ru)))return {s:[],a:[]};
   const key = JSON.stringify([ar, ru || '']);
   const source = window.RAWDAT_WORD_RELATIONS || {};
   const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
@@ -6069,7 +6157,7 @@ function wordRowHTML(ar, ru) {
   const c = STATE.cards[keyOf(ar, ru)];
   const fav = c && c.flags.fav;
   return `
-    <div class="word-row">
+    <div class="word-row ${numberPairCard(ar,ru)?'number-pair':''}">
       <button type="button" class="wr-fav ${fav ? 'on' : ''}" data-act="toggle-fav" data-ar="${esc(ar)}" data-ru="${esc(ru || '')}" aria-label="Избранное">
         <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.7 1.1 6.4L12 17.8 6.2 21l1.1-6.4L2.5 9.9 9.1 9z"/></svg>
       </button>
