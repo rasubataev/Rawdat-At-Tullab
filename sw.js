@@ -1,11 +1,11 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v23-context-vocab';
+const CACHE_VERSION = 'v24-classic-home';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js?v=23', 'word-vowels.js?v=23', 'word-relations.js?v=23', 'verb-pairs.js?v=23', 'byy-verified-vocab.js?v=23', 'byy-context-vocab.js?v=23', 'ajur-reading.js?v=23', 'byy-reading-manifest.js?v=23', 'byy-reading-p1.js?v=23', 'byy-reading-p2.js?v=23', 'byy-reading-p3.js?v=23', 'byy-reading-p5.js?v=23', 'byy-reading-p6.js?v=23', 'byy-reading-p7.js?v=23', 'byy-reading-p8.js?v=23', 'byy-reader.js?v=23', 'byy-reader.css?v=23', 'style.css?v=23', 'manifest.json',
+const SHELL_FILES = ['./', 'index.html', 'app.js?v=24', 'word-vowels.js?v=24', 'word-relations.js?v=24', 'verb-pairs.js?v=24', 'byy-verified-vocab.js?v=24', 'byy-context-vocab.js?v=24', 'ajur-reading.js?v=24', 'byy-reading-manifest.js?v=24', 'byy-reading-p1.js?v=24', 'byy-reading-p2.js?v=24', 'byy-reading-p3.js?v=24', 'byy-reading-p5.js?v=24', 'byy-reading-p6.js?v=24', 'byy-reading-p7.js?v=24', 'byy-reading-p8.js?v=24', 'byy-reader.js?v=24', 'byy-reader.css?v=24', 'style.css?v=24', 'manifest.json',
   'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2', 'fonts/amiri.css',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
