@@ -163,16 +163,16 @@
       });
       b.disabled=mode==='words'?!hasWords:!d;
       const badge=node('span','byy-unit-number',String(num));badge.setAttribute('aria-hidden','true');
-      const rowTitle=mode==='words'?'Вахьда '+num:d?.title||'Вахьда '+num;
+      const rowTitle=mode==='words'?(stats.verified&&d?.title||'Вахьда '+num):d?.title||'Вахьда '+num;
       const l=node('div','reader-index-label');l.append(node('strong','',rowTitle));
       const status=mode==='words'?(hasWords?(stats.learned||0)+' из '+(stats.total||(unit.words||[]).length)+' слов выучено':'Слова пока недоступны'):(d?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'Текст пока не добавлен');
       l.append(node('small','',status));
       if(mode==='words'&&hasWords){const meter=node('div','byy-unit-meter'),bar=node('i');bar.style.width=Math.max(0,Math.min(100,stats.pct||0))+'%';meter.append(bar);l.append(meter);}
-      const arTitle=mode==='words'?'الوحدة '+num:d?.arabicTitle||unit.name||'';
+      const arTitle=mode==='words'?(stats.verified&&d?.arabicTitle||'الوحدة '+num):d?.arabicTitle||unit.name||'';
       const ar=node('span','reader-index-ar',arTitle);ar.lang='ar';ar.dir='rtl';
       b.append(badge,l,ar,node('span','reader-chevron',b.disabled?'·':multi?(expanded?'⌃':'⌄'):'›'));
       if(multi)b.setAttribute('aria-expanded',String(expanded));
-      b.setAttribute('aria-label',(mode==='words'?rowTitle:'Вахьда '+num+' · '+rowTitle)+' · '+status);
+      b.setAttribute('aria-label',(rowTitle==='Вахьда '+num?rowTitle:'Вахьда '+num+' · '+rowTitle)+' · '+status);
       if(multi){
         const group=node('div','byy-unit-group');group.append(b);
         if(expanded){const details=node('div','byy-section-choices');details.setAttribute('aria-label','Хивары и тексты вахьды '+num);group.append(details);renderSectionChoices(unit,details,open);}
