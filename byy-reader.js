@@ -382,7 +382,7 @@
     renderVolumes(book,$('#byy-reading-index'),open,p=>{
       const count=(p.units||[]).filter(u=>DATA[u.id]).length;
       const originalCount=(p.units||[]).filter(u=>DATA[u.id]?.original===true&&DATA[u.id]?.complete!==false).length;
-      return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':count?'Учебный пример':'Тексты готовятся'};
+      return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':count?'Учебный пример':Number(p.num)===4?'Пока нет текстов':'Тексты готовятся'};
     });
   }
   function renderUnits(part, open){
@@ -392,7 +392,7 @@
       const d=DATA[unit.id];
       const b=button('', 'reader-index-row',()=>{if(d)open(unit.id)});
       b.disabled=!d;
-      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num)),node('small','',d?d.title+' · '+(d.original?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
+      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num+(Number(part.num)%2===0&&unit.num<=8?8:0))),node('small','',d?d.title+' · '+(d.original?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
       const ar=node('span','reader-index-ar',d?.arabicTitle||unit.name||'');ar.lang='ar';ar.dir='rtl';
       b.append(l,ar,node('span','reader-chevron',d?'›':'·'));host.append(b);
     }
