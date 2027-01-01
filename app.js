@@ -5942,7 +5942,7 @@ function renderUnit() {
   const byyMeta=book.id==='byy'?RawdatReader.data[unit.id]:null;
   const printedUnit=byyMeta?.originalUnit||unit.num+(book.id==='byy'&&Number(part.num)%2===0&&unit.num<=8?8:0);
   $('#unit-title').textContent = `Вахьда ${printedUnit}`;
-  $('#unit-name').textContent = byyMeta?.arabicTitle||unit.name||'';
+  $('#unit-name').textContent = book.id==='byy'?'الوحدة '+printedUnit:unit.name||'';
   $('#unit-eyebrow').textContent = book.id === 'byy' ? RawdatReader.volumeLabel(part) : `${book.title} · ${part.title}`;
   const total = (unit.words || []).length;
   const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
