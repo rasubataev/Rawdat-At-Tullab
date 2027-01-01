@@ -4816,16 +4816,68 @@ for (const pair of window.RAWDAT_VERB_PAIRS || []) {
 // but teaches both forms with the same stable card ID.
 for (const p of BOOKS.find(b => b.id === 'byy')?.parts || []) for (const u of p.units || [])
   if (u.words) u.words = u.words.map(w => VERB_PAIR_ALIASES.get(rawPair(...w))?.combined || w);
+/* ===== VERIFIED BAYNA YADAYK VOCABULARY ===== */
+const VERIFIED_VOCAB = window.RAWDAT_VERIFIED_VOCAB || {};
+const VERIFIED_PAIR_IDS = new Map(), VERIFIED_LEGACY_IDS = new Map(), VERIFIED_CANONICAL = new Map();
+const VERIFIED_NEW_KEYS = new Set(), VERIFIED_RELATION_KEYS = new Map(), VERIFIED_OLD_BOOK_IDS = new Set();
+function legacyVocabKey(ar,ru='') {
+  return VERB_PAIR_ALIASES.get(rawPair(ar,ru))?.id || 'p:'+rawPair(ar,ru);
+}
+const verifiedBookParts=BOOKS.find(b=>b.id==='byy')?.parts||[];
+// Build alias maps before modifying the original book data, so progress can be preserved.
+for(const part of verifiedBookParts)for(const unit of part.units||[]){
+  const entry=VERIFIED_VOCAB[unit.id];
+  if(!entry||!Array.isArray(entry.words)||!entry.words.length)continue;
+  for(const w of unit.words||[])VERIFIED_OLD_BOOK_IDS.add(legacyVocabKey(...w));
+  for(const [ar,ru,id,oldPairs] of entry.words){
+    const key=rawPair(ar,ru);
+    VERIFIED_NEW_KEYS.add(key);VERIFIED_PAIR_IDS.set(key,id);
+    if(!VERIFIED_CANONICAL.has(id))VERIFIED_CANONICAL.set(id,[ar,ru]);
+    if(!VERIFIED_RELATION_KEYS.has(id))VERIFIED_RELATION_KEYS.set(id,new Set());
+    for(const old of oldPairs||[]){
+      const k=rawPair(...old),legacyId=legacyVocabKey(...old);
+      VERIFIED_PAIR_IDS.set(k,id);VERIFIED_LEGACY_IDS.set(legacyId,id);
+      VERIFIED_RELATION_KEYS.get(id).add(k);
+      const oldVerb=VERB_PAIR_ALIASES.get(k);
+      if(oldVerb)for(const form of [oldVerb.past,oldVerb.present,oldVerb.combined])VERIFIED_RELATION_KEYS.get(id).add(rawPair(...form));
+    }
+  }
+}
+for(const part of verifiedBookParts)for(const unit of part.units||[]){
+  const entry=VERIFIED_VOCAB[unit.id];
+  if(entry?.words?.length)unit.words=entry.words.map(w=>[w[0],w[1]]);
+}
+function verifiedVocabInfo(ar,ru=''){
+  const k=rawPair(ar,ru),id=VERIFIED_PAIR_IDS.get(k)||VERIFIED_LEGACY_IDS.get(legacyVocabKey(ar,ru));
+  if(!id)return null;
+  const word=VERIFIED_NEW_KEYS.has(k)?[ar,ru]:VERIFIED_CANONICAL.get(id);
+  return word?{id,word}:null;
+}
+function canonicalVocabPair(ar,ru=''){
+  return verifiedVocabInfo(ar,ru)?.word||VERB_PAIR_ALIASES.get(rawPair(ar,ru))?.combined||[ar,ru];
+}
+const verifiedMergeCounts=new Map();
+for(const id of VERIFIED_LEGACY_IDS.values())verifiedMergeCounts.set(id,(verifiedMergeCounts.get(id)||0)+1);
+const VERIFIED_MERGE_IDS=new Set([...verifiedMergeCounts].filter(([,n])=>n>1).map(([id])=>id));
+const activeVerifiedBookIds=new Set(BOOKS.flatMap(b=>(b.parts||[]).flatMap(p=>(p.units||[]).flatMap(u=>(u.words||[]).map(w=>keyOf(...w))))));
+const RETIRED_VOCAB_IDS = new Set([...VERIFIED_OLD_BOOK_IDS].filter(id=>!activeVerifiedBookIds.has(VERIFIED_LEGACY_IDS.get(id)||id)));
+function retiredVocabCard(c){
+  const id=keyOf(c.ar,c.ru);
+  if(!RETIRED_VOCAB_IDS.has(id)&&!RETIRED_VOCAB_IDS.has(c.id))return false;
+  // Personal decks remain intact and can still be reviewed explicitly.
+  return !Object.values(STATE.decks||{}).some(d=>(d.words||[]).some(w=>keyOf(w.ar,w.ru)===id));
+}
 function singleVocabDisplay(ar, ru) {
   return (window.RAWDAT_WORD_VOWELS || {})[rawPair(ar, ru)] || String(ar ?? '');
 }
 function vocabDisplay(ar, ru = '') {
+  const verified=verifiedVocabInfo(ar,ru);if(verified)return verified.word[0];
   const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
   if (pair) return singleVocabDisplay(...pair.past) + ' / ' + singleVocabDisplay(...pair.present);
   return singleVocabDisplay(ar, ru);
 }
 function keyOf(ar, ru = '') {
-  return VERB_PAIR_ALIASES.get(rawPair(ar, ru))?.id || 'p:' + rawPair(ar, ru);
+  return verifiedVocabInfo(ar,ru)?.id||legacyVocabKey(ar,ru);
 }
 
 /* ===== STORE ==================================================== */
@@ -4859,6 +4911,7 @@ function migrateState(p) {
   const oldCards = p.cards && typeof p.cards === 'object' ? p.cards : {};
   const cards = {};
   const legacy = {...(p.verbPairLegacy || {})};
+  const vocabLegacy={...(p.vocabLegacy||{})};
   const candidates = new Map();
   function addCandidate(ar, ru) {
     if (typeof ar !== 'string' || typeof ru !== 'string' || !ru) return;
@@ -4878,8 +4931,10 @@ function migrateState(p) {
     if (!ru && !oldId.startsWith('p:') && candidates.get(old.ar)?.size === 1)
       ru = candidates.get(old.ar).values().next().value;
     const pair = VERB_PAIR_ALIASES.get(rawPair(old.ar, ru));
-    const id = keyOf(old.ar, ru);
-    const [ar, answer] = pair?.combined || [old.ar, ru];
+    const verified=verifiedVocabInfo(old.ar,ru);
+    const id = verified?.id||keyOf(old.ar, ru);
+    const [ar, answer] = canonicalVocabPair(old.ar,ru);
+    if(verified&&(oldId!==id||VERIFIED_MERGE_IDS.has(id))&&!vocabLegacy[oldId])vocabLegacy[oldId]={...old,ru};
     if (pair && rawPair(old.ar, ru) !== rawPair(...pair.combined)) {
       const rawId = 'p:' + rawPair(old.ar, ru);
       if (!legacy[rawId] || (old.last || 0) >= (legacy[rawId].last || 0)) legacy[rawId] = {...old, ru};
@@ -4892,7 +4947,7 @@ function migrateState(p) {
       // A stale tab may have written a second copy of this exact pair.
       // Keep the most recent schedule and the favorite from either copy.
       const latest = (card.last || 0) >= (previous.last || 0) ? card : previous;
-      cards[id] = pair ? { ...latest,
+      cards[id] = (pair||verified) ? { ...latest,ar,ru:answer,id,
         due: Math.min(card.due || 0, previous.due || 0),
         interval: Math.min(card.interval || 0, previous.interval || 0),
         reps: Math.min(card.reps || 0, previous.reps || 0),
@@ -4905,6 +4960,7 @@ function migrateState(p) {
   }
   migrated.cards = cards;
   if (Object.keys(legacy).length) migrated.verbPairLegacy = legacy;
+  if(Object.keys(vocabLegacy).length)migrated.vocabLegacy=vocabLegacy;
   return migrated;
 }
 
@@ -4939,8 +4995,11 @@ STATE = loadState();
 
 function ensureCard(ar, ru) {
   const id = keyOf(ar, ru);
-  const [a, r] = VERB_PAIR_ALIASES.get(rawPair(ar, ru))?.combined || [ar, ru || ''];
+  const [a,r]=canonicalVocabPair(ar,ru||'');
   if (!STATE.cards[id]) STATE.cards[id] = blankCard(id, a, r);
+  else if(verifiedVocabInfo(ar,ru||'')){
+    STATE.cards[id]={...STATE.cards[id],ar:a,ru:r,id};
+  }
   return STATE.cards[id];
 }
 
@@ -5024,7 +5083,7 @@ function markActivity() {
 }
 function dueWords() {
   const timestamp = now();
-  return Object.values(STATE.cards).filter(c => c.ru && (c.due || 0) <= timestamp).map(c => ({ ar: c.ar, ru: c.ru }));
+  return Object.values(STATE.cards).filter(c => !retiredVocabCard(c) && c.ru && (c.due || 0) <= timestamp).map(c => ({ ar: c.ar, ru: c.ru }));
 }
 function dueTodayCount() { return dueWords().length; }
 
@@ -5051,7 +5110,7 @@ function allWords() {
   });
   for (const id in STATE.decks) STATE.decks[id].words.forEach(w => add(w.ar, w.ru));
   for (const c of Object.values(STATE.cards)) {
-    if (!fikhPairs.has(keyOf(c.ar, c.ru))) add(c.ar, c.ru);
+    if (!retiredVocabCard(c)&&!fikhPairs.has(keyOf(c.ar,c.ru))) add(c.ar,c.ru);
   }
   return out;
 }
@@ -5425,7 +5484,7 @@ function dailyReview() {
   for (const card of Object.values(STATE.cards)) {
     if (!card.ru) continue;
     if (card.last >= midnight && card.last <= timestamp) done++;
-    if ((card.due || 0) <= timestamp) due.push(card);
+    if (!retiredVocabCard(card)&&(card.due || 0) <= timestamp) due.push(card);
   }
   return { done, due, remaining: Math.max(0, DAILY_GOAL - done) };
 }
@@ -5514,7 +5573,7 @@ function showReminders() {
 
 function renderLearn() {
   const due = dueTodayCount();
-  const hard = Object.values(STATE.cards).filter(c => c.flags && c.flags.hard).length;
+  const hard = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags&&c.flags.hard).length;
 
   let html = '';
 
@@ -5648,7 +5707,7 @@ function renderByyUnits(){
     openWords:id=>{BOOK_ID='byy';PART_ID=READING_PART_ID;openUnit(id);},
     wordStats:unit=>{
       const words=unit.words||[],total=words.length,learned=words.filter(w=>STATE.cards[keyOf(w[0],w[1])]?.flags?.learned).length;
-      return {total,learned,pct:total?Math.round(learned/total*100):0};
+      return {total,learned,pct:total?Math.round(learned/total*100):0,verified:!!VERIFIED_VOCAB[unit.id]};
     }
   });
 }
@@ -5942,7 +6001,7 @@ function renderUnit() {
   const byyMeta=book.id==='byy'?RawdatReader.data[unit.id]:null;
   const printedUnit=byyMeta?.originalUnit||unit.num+(book.id==='byy'&&Number(part.num)%2===0&&unit.num<=8?8:0);
   $('#unit-title').textContent = `Вахьда ${printedUnit}`;
-  $('#unit-name').textContent = book.id==='byy'?'الوحدة '+printedUnit:unit.name||'';
+  $('#unit-name').textContent = book.id==='byy'?(VERIFIED_VOCAB[unit.id]&&byyMeta?.arabicTitle||'الوحدة '+printedUnit):unit.name||'';
   $('#unit-eyebrow').textContent = book.id === 'byy' ? RawdatReader.volumeLabel(part) : `${book.title} · ${part.title}`;
   const total = (unit.words || []).length;
   const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
@@ -5972,7 +6031,9 @@ function wordRelations(ar, ru) {
   const key = JSON.stringify([ar, ru || '']);
   const source = window.RAWDAT_WORD_RELATIONS || {};
   const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
-  const entries = pair ? [source[rawPair(...pair.past)], source[rawPair(...pair.present)]] : [source[key]];
+  const relationKeys=new Set(pair?[rawPair(...pair.past),rawPair(...pair.present)]:[key]);
+  for(const k of VERIFIED_RELATION_KEYS.get(keyOf(ar,ru))||[])relationKeys.add(k);
+  const entries=[...relationKeys].map(k=>source[k]);
   const synonyms = entries.flatMap(e => e?.s || []), antonyms = entries.flatMap(e => e?.a || []);
   for (const deck of Object.values(STATE.decks || {})) {
     for (const w of deck.words || []) {
@@ -6149,7 +6210,7 @@ function renderDeck() {
 
 /* HARD */
 function renderHard() {
-  const cards = Object.values(STATE.cards).filter(c => c.flags.hard);
+  const cards = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags.hard);
   $('#hard-count').textContent = `${cards.length} слов`;
   const list = $('#hard-list');
   if (!cards.length) {
@@ -6319,7 +6380,7 @@ function renderStats() {
   $('#k-vocab').textContent = words.length;
   $('#home-learned').textContent = `Изучено ${formatCount(learned)} из ${formatCount(words.length)} слов`;
   $('.vocab-progress .daily-track i').style.width = (words.length ? 100 * learned / words.length : 0) + '%';
-  $('#k-hard-n').textContent = Object.values(STATE.cards).filter(c => c.flags.hard).length;
+  $('#k-hard-n').textContent = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags.hard).length;
   const achOpened = Object.keys(STATE.achievements || {}).length;
   $('#ach-progress').textContent = `${achOpened} из ${ACHIEVEMENTS.length} открыто`;
 }
@@ -6922,7 +6983,7 @@ case 'pr-reset': {
       startSession({ type: 'all', title: 'Все слова', words: w, backScreen: 's-learn' }); break;
     }
     case 'start-hard': {
-      const words = Object.values(STATE.cards).filter(c => c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru }));
+      const words = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru }));
       if (!words.length) { toast('Трудных слов нет'); return; }
       startSession({ type: 'hard', title: 'Трудные', words, backScreen: 's-learn' }); break;
     }
@@ -6943,7 +7004,7 @@ case 'pr-reset': {
       startSession({ type: 'quiz', title: `Тест · Вахьда ${f.unit.num}`, words, backScreen: 's-unit', mode: 'quiz' }); break;
     }
     case 'study-hard': {
-      const words = Object.values(STATE.cards).filter(c => c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru }));
+      const words = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru }));
       if (!words.length) { toast('Трудных слов нет'); return; }
       startSession({ type: 'hard', title: 'Трудные', words, backScreen: 's-hard' }); break;
     }
@@ -6979,7 +7040,7 @@ case 'pr-reset': {
     }
     case 'continue-session': {
       const l = STATE.lastSession; if (!l) break;
-      if (l.type === 'hard') { const words = Object.values(STATE.cards).filter(c => c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru })); if (words.length) { startSession({ type: 'hard', title: 'Трудные', words, backScreen: 's-learn' }); break; } }
+      if (l.type === 'hard') { const words = Object.values(STATE.cards).filter(c => !retiredVocabCard(c)&&c.flags.hard).map(c => ({ ar: c.ar, ru: c.ru })); if (words.length) { startSession({ type: 'hard', title: 'Трудные', words, backScreen: 's-learn' }); break; } }
       if (l.type === 'due') { const words = dueWords(); if (words.length) { startSession({ type: 'due', title: 'Повторение', words, backScreen: 's-home' }); break; } }
       toast('Нет данных для продолжения'); break;
     }
