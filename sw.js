@@ -1,11 +1,11 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v16-dialogue';
+const CACHE_VERSION = 'v17-original-reading';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js?v=16', 'word-vowels.js?v=16', 'word-relations.js?v=16', 'verb-pairs.js?v=16', 'ajur-reading.js?v=16', 'byy-reader.js?v=16', 'byy-reader.css?v=16', 'style.css?v=16', 'manifest.json',
+const SHELL_FILES = ['./', 'index.html', 'app.js?v=17', 'word-vowels.js?v=17', 'word-relations.js?v=17', 'verb-pairs.js?v=17', 'ajur-reading.js?v=17', 'byy-reading-manifest.js?v=17', 'byy-reading-p1.js?v=17', 'byy-reading-p2.js?v=17', 'byy-reader.js?v=17', 'byy-reader.css?v=17', 'style.css?v=17', 'manifest.json',
   'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2', 'fonts/amiri.css',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
