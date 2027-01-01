@@ -107,6 +107,37 @@
       return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':Number(p.num)===4?'Пока нет текстов':'Тексты готовятся'};
     });
   }
+  let expandedReadingUnit=null;
+  function setExpandedUnit(id){expandedReadingUnit=id;}
+  function sectionLabel(d,i,sections){
+    const named=String(d.title||'');
+    const numbered=named.match(/^Диалог\s*(\d+)(?:\s*\(([АБAB])\))?/iu);
+    if(numbered){
+      const letter=(numbered[2]||'').replace('A','А').replace('B','Б').toUpperCase();
+      return {badge:numbered[1]+letter,tag:'Хивар '+numbered[1]+(letter?' · часть '+letter:''),title:''};
+    }
+    const dialogue=d.format==='dialogue'||Boolean(d.speakers&&Object.keys(d.speakers).length);
+    if(dialogue){const n=sections.slice(0,i+1).filter(t=>t.format==='dialogue'||Object.keys(t.speakers||{}).length).length;return {badge:String(n),tag:'Хивар '+n,title:named};}
+    const n=sections.slice(0,i+1).filter(t=>t.format!=='dialogue'&&!Object.keys(t.speakers||{}).length).length;
+    return {badge:String(n),tag:'Чтение '+n,title:named};
+  }
+  function renderSectionChoices(unit,container,open){
+    container.replaceChildren(node('p','byy-section-loading','Загружаем оглавление…'));
+    loadUnit(unit.id).then(d=>{
+      if(!container.isConnected||expandedReadingUnit!==unit.id)return;
+      const sections=d.texts?.length?d.texts:[d];container.replaceChildren();
+      for(let i=0;i<sections.length;i++){
+        const section=sections[i],info=sectionLabel(section,i,sections);
+        const card=button('','byy-text-card',()=>open(unit.id,{sectionIndex:i}));
+        const badge=node('span','byy-text-badge',info.badge);badge.setAttribute('aria-hidden','true');
+        const body=node('span','byy-text-body'),tag=node('strong','byy-text-tag',info.tag);body.append(tag);
+        if(info.title)body.append(node('span','byy-text-title',info.title));
+        const ar=node('span','byy-text-ar',section.arabicTitle||'');ar.lang='ar';ar.dir='rtl';
+        body.append(ar);const page=section.printPage||section.page;if(page)body.append(node('small','byy-text-page','Стр. '+page));
+        card.append(badge,body,node('span','reader-chevron','›'));container.append(card);
+      }
+    }).catch(()=>{if(container.isConnected)container.replaceChildren(node('p','byy-section-loading','Не удалось загрузить список.'),button('Повторить','byy-text-retry',()=>renderSectionChoices(unit,container,open)));});
+  }
   function renderUnits(part, open, options={}){
     const host=$('#byy-reading-units');if(!host||!part)return;host.replaceChildren();
     $('#byy-reading-units-title').textContent=volumeLabel(part);
@@ -121,7 +152,15 @@
     for(const unit of part.units||[]){
       const d=DATA[unit.id],num=d?.originalUnit||unit.num+(Number(part.num)%2===0&&unit.num<=8?8:0);
       const stats=options.wordStats?.(unit)||{},hasWords=Boolean(!unit.locked&&(unit.words||[]).length);
-      const b=button('', 'reader-index-row byy-unit-row',()=>mode==='words'?options.openWords?.(unit.id):d&&open(unit.id));
+      const multi=mode==='reading'&&Boolean(d)&&(d.texts?.length||d.textCount||1)>1;
+      const expanded=multi&&expandedReadingUnit===unit.id;
+      const b=button('', 'reader-index-row byy-unit-row',()=>{
+        if(mode==='words'){options.openWords?.(unit.id);return;}
+        if(!d)return;
+        if(!multi){open(unit.id,{sectionIndex:0});return;}
+        expandedReadingUnit=expanded?null:unit.id;
+        renderUnits(part,open,options);
+      });
       b.disabled=mode==='words'?!hasWords:!d;
       const badge=node('span','byy-unit-number',String(num));badge.setAttribute('aria-hidden','true');
       const rowTitle=mode==='words'?'Вахьда '+num:d?.title||'Вахьда '+num;
@@ -131,9 +170,14 @@
       if(mode==='words'&&hasWords){const meter=node('div','byy-unit-meter'),bar=node('i');bar.style.width=Math.max(0,Math.min(100,stats.pct||0))+'%';meter.append(bar);l.append(meter);}
       const arTitle=mode==='words'?'الوحدة '+num:d?.arabicTitle||unit.name||'';
       const ar=node('span','reader-index-ar',arTitle);ar.lang='ar';ar.dir='rtl';
-      b.append(badge,l,ar,node('span','reader-chevron',b.disabled?'·':'›'));
+      b.append(badge,l,ar,node('span','reader-chevron',b.disabled?'·':multi?(expanded?'⌃':'⌄'):'›'));
+      if(multi)b.setAttribute('aria-expanded',String(expanded));
       b.setAttribute('aria-label',(mode==='words'?rowTitle:'Вахьда '+num+' · '+rowTitle)+' · '+status);
-      host.append(b);
+      if(multi){
+        const group=node('div','byy-unit-group');group.append(b);
+        if(expanded){const details=node('div','byy-section-choices');details.setAttribute('aria-label','Хивары и тексты вахьды '+num);group.append(details);renderSectionChoices(unit,details,open);}
+        host.append(group);
+      }else host.append(b);
     }
   }
   // Context-specific glosses are preferred. A repeated exact vocalized form
@@ -307,11 +351,11 @@
     const at=keys.indexOf(id);
     const article=node('article','reader-article');
     const pageHead=node('div','reader-page-heading'); pageHead.append(node('span','reader-page-number',String(d.printPage||d.page||at+1)),node('span','reader-page-rule'),node('span','reader-page-label',d.arabicTitle));article.append(pageHead);
-    if(sections.length>1){
+    if(!ajur&&sections.length>1){
       const sectionNav=node('nav','reader-section-nav');sectionNav.setAttribute('aria-label','Тексты вахьды');
-      const select=node('select','reader-section-select');select.dir='rtl';select.setAttribute('aria-label','Выбрать текст вахьды');
-      sections.forEach((section,i)=>{const heading=section.arabicTitle||section.title;const option=node('option','',heading+(section.title&&section.title!==heading?' · '+section.title:''));option.value=String(i);option.selected=i===sectionIndex;select.append(option);});
-      select.addEventListener('change',()=>readSection(Number(select.value)));sectionNav.append(select);article.append(sectionNav);
+      const info=sectionLabel(d,sectionIndex,sections);
+      const backList=button('‹ Все хивары и тексты','reader-section-back',()=>opts.contents?.());
+      sectionNav.append(node('span','reader-current-text',info.tag),backList);article.append(sectionNav);
     }
     const title=node('h2','reader-title-ar',d.arabicTitle);title.lang='ar';title.dir='rtl';article.append(title);
     if(d.basmala){const bs=node('div','reader-basmala','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ');bs.dir='rtl';bs.lang='ar';article.append(bs);}
@@ -407,5 +451,5 @@
     root.visualViewport?.addEventListener('resize',positionPopup);
     doc.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup()});
   }
-  root.RawdatReader={renderCatalogue,renderIndex,renderUnits,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA,loadUnit};
+  root.RawdatReader={renderCatalogue,renderIndex,renderUnits,setExpandedUnit,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA,loadUnit};
 })(typeof window!=='undefined'?window:globalThis);
