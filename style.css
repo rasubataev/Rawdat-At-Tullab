@@ -3026,3 +3026,8 @@ html[data-theme="dark"] .btn-primary { background-color: #0b6d50; border-color: 
   color: var(--text-3);
   margin-top: 1px;
 }
+
+/* Paired singular/plural forms must remain legible on a phone. */
+.fc-form-label {font-family:var(--font-ar-classic);font-size:14px;font-weight:600;line-height:1.55;color:var(--text-2);margin-bottom:6px;}
+.fc-form-label[hidden]{display:none;}
+.word-row.number-pair .wr-ar{white-space:normal;overflow-wrap:anywhere;line-height:1.6;}
