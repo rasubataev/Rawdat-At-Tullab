@@ -42,6 +42,6 @@ assert.ok(unit.words[0][0].includes('إِجْمَاعٌ'),'red original unit ord
 const html=read('index.html'),sw=read('sw.js');
 const i=html.indexOf('byy-verified-vocab.js'),j=html.indexOf('app.js?v=');
 assert.ok(i>=0&&i<j,'vocab script must load before app');
-assert.ok(sw.includes('byy-verified-vocab.js?v=22'),'vocab missing from offline cache');
+assert.ok(sw.includes('byy-verified-vocab.js?v=23'),'vocab missing from offline cache');
 const retired=Object.values(migrated.cards).filter(c=>api.retiredVocabCard(c)).length;
 console.log({units:56,words:total,oldProgress:Object.keys(previous.cards).length,active:Object.keys(migrated.cards).length-retired,retired,archived:Object.keys(migrated.vocabLegacy||{}).length});
