@@ -5359,8 +5359,9 @@ function runScreenRender(id) {
     case 's-learn': renderLearn(); break;
     case 's-books': renderBooks(); break;
     case 's-parts': renderParts(); break;
+    case 's-byy-menu': RawdatReader.renderCatalogue(findBook('byy'),openReadingPart); break;
     case 's-byy-reading': RawdatReader.renderIndex(findBook('byy'), openReadingPart); break;
-    case 's-byy-reading-units': RawdatReader.renderUnits(findPart('byy', READING_PART_ID), openReadingUnit); break;
+    case 's-byy-reading-units': renderByyUnits(); break;
     case 's-byy-reader': RawdatReader.render(READING_UNIT_ID, {next: id => openReadingUnit(id, {stack:false}), contents: back, lesson: READING_UNIT_ID.startsWith('ajur-') && LESSONS[READING_UNIT_ID] ? id => openLesson(id, {classic:true}) : null}); break;
     case 's-units': renderUnits(); break;
     case 's-unit': renderUnit(); break;
@@ -5633,15 +5634,29 @@ function renderBooks() {
 
 let BOOK_ID = null, PART_ID = null, UNIT_ID = null;
 let READING_PART_ID = null, READING_UNIT_ID = null;
+let BYY_MODE = 'reading';
 function openReadingPart(id) {
   if (!findPart('byy', id)) return;
-  READING_PART_ID = id; navigate('s-byy-reading-units');
+  BOOK_ID='byy'; PART_ID=id; READING_PART_ID=id;
+  navigate('s-byy-reading-units');
+}
+function renderByyUnits(){
+  const p=findPart('byy',READING_PART_ID);if(!p)return;
+  RawdatReader.renderUnits(p,openReadingUnit,{
+    mode:BYY_MODE,
+    onMode:mode=>{BYY_MODE=mode==='words'?'words':'reading';renderByyUnits();},
+    openWords:id=>{BOOK_ID='byy';PART_ID=READING_PART_ID;openUnit(id);},
+    wordStats:unit=>{
+      const words=unit.words||[],total=words.length,learned=words.filter(w=>STATE.cards[keyOf(w[0],w[1])]?.flags?.learned).length;
+      return {total,learned,pct:total?Math.round(learned/total*100):0};
+    }
+  });
 }
 function openReadingUnit(id, {stack=true} = {}) {
   if (!RawdatReader.has(id)) return;
   if (id.startsWith('byy-')) {
     const byyPart=id.match(/^byy-p\d+/)?.[0];
-    if(byyPart&&findPart('byy',byyPart))READING_PART_ID=byyPart;
+    if(byyPart&&findPart('byy',byyPart)){READING_PART_ID=byyPart;BOOK_ID='byy';PART_ID=byyPart;BYY_MODE='reading';}
   }
   if (id.startsWith('ajur-')) {
     STATE.lastMaterial = {type:'lesson', id};
@@ -5924,8 +5939,10 @@ let UNIT_FILTER = 'all';
 function renderUnit() {
   const f = findUnit(UNIT_ID); if (!f) return;
   const { book, part, unit } = f;
-  $('#unit-title').textContent = `Вахьда ${unit.num}`;
-  $('#unit-name').textContent = unit.name || '';
+  const byyMeta=book.id==='byy'?RawdatReader.data[unit.id]:null;
+  const printedUnit=byyMeta?.originalUnit||unit.num+(book.id==='byy'&&Number(part.num)%2===0&&unit.num<=8?8:0);
+  $('#unit-title').textContent = `Вахьда ${printedUnit}`;
+  $('#unit-name').textContent = byyMeta?.arabicTitle||unit.name||'';
   $('#unit-eyebrow').textContent = book.id === 'byy' ? RawdatReader.volumeLabel(part) : `${book.title} · ${part.title}`;
   const total = (unit.words || []).length;
   const learned = (unit.words || []).filter(w => STATE.cards[keyOf(w[0], w[1])]?.flags?.learned).length;
