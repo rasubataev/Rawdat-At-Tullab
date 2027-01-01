@@ -312,7 +312,7 @@
       range.setAttribute('aria-pressed',String(active.mode==='range'));
       range.textContent=active.mode==='range'?'Выбери первое слово':'Выделить фразу';
     });range.setAttribute('aria-pressed','false');toolRow.append(range);
-    const note=d.note?node('details','reader-note'):null;
+    const note=ajur&&d.note?node('details','reader-note'):null;
     if(note){
       const summary=node('summary','reader-page-pill','Шарх');const body=node('p','',d.note);
       note.append(summary,body);toolRow.prepend(note);
