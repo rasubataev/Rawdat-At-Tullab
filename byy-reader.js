@@ -299,8 +299,43 @@
     "note": "При знакомстве مَا اسْمُكَ؟ означает «Как тебя зовут?», مِنْ أَيْنَ أَنْتَ؟ — «Откуда ты?». В именном предложении настоящее время обычно не требует глагола «быть»: أَنَا مُهَنْدِسٌ — «Я инженер». Суффикс ـكَ означает «твой» при обращении к мужчине, а ـِي — «мой»."
   }
 };
+  const originals=root.RAWDAT_BYY_READING||{};
+  function normalizeOriginal(unit){
+    const ts=Array.isArray(unit.texts)?unit.texts:Array.isArray(unit.sections)?unit.sections:null;
+    if(!ts?.length)return unit;
+    return {...unit,texts:ts.filter(t=>Array.isArray(t.sentences)&&t.sentences.length).map((t,index)=>({
+      ...t,id:t.id||unit.id+'-text-'+(index+1),title:t.title||('Текст '+(index+1)),arabicTitle:t.arabicTitle||unit.arabicTitle,
+      format:t.format||(t.speakers?'dialogue':'prose'),speakers:t.speakers||unit.speakers||{}, source:t.source||unit.source
+    }))};
+  }
+  const manifest=root.RAWDAT_BYY_MANIFEST||{};
+  for(const [id,meta] of Object.entries(manifest))DATA[id]={...meta,id,original:true,lazy:true};
+  for(const [id,unit] of Object.entries(originals)){
+    const d=normalizeOriginal(unit); if(d.texts?.length||d.sentences?.length)DATA[id]={...d,original:true,lazy:false};
+  }
   Object.assign(DATA, root.RAWDAT_AJUR_READING || {});
   const doc = root.document;
+  const loads=new Map();
+  function loadUnit(id){
+    if(!DATA[id]?.lazy)return Promise.resolve(DATA[id]);
+    const file=manifest[id]?.file;
+    if(!/^byy-reading-p[1-8]\.js\?v=\d+$/.test(file||''))return Promise.reject(new Error('Invalid text file'));
+    if(!loads.has(file)){
+      loads.set(file,new Promise((resolve,reject)=>{
+        const script=doc.createElement('script');script.src=file;script.async=true;
+        script.onload=()=>{
+          for(const [key,unit] of Object.entries(root.RAWDAT_BYY_READING||{})){
+            const d=normalizeOriginal(unit);
+            if(d.texts?.length||d.sentences?.length){DATA[key]={...d,original:true,lazy:false};addGlosses(DATA[key]);}
+          }
+          if(DATA[id]?.lazy){script.remove();loads.delete(file);reject(new Error('Text missing'));}else resolve();
+        };
+        script.onerror=()=>{script.remove();loads.delete(file);reject(new Error('Could not load reading'));};
+        doc.head.append(script);
+      }));
+    }
+    return loads.get(file).then(()=>{if(DATA[id]?.lazy)throw new Error('Text missing');return DATA[id];});
+  }
   const $ = (s, el=doc) => el.querySelector(s);
   function node(tag, name, text){
     const e=doc.createElement(tag); if(name)e.className=name; if(text!=null)e.textContent=text; return e;
@@ -342,10 +377,12 @@
       group.append(grid);host.append(group);
     }
   }
+  function countTexts(n){return n+' '+(n%100>=11&&n%100<=14?'текстов':n%10===1?'текст':n%10>=2&&n%10<=4?'текста':'текстов');}
   function renderIndex(book, open){
     renderVolumes(book,$('#byy-reading-index'),open,p=>{
       const count=(p.units||[]).filter(u=>DATA[u.id]).length;
-      return {label:count?count+' текст':'Тексты готовятся'};
+      const originalCount=(p.units||[]).filter(u=>DATA[u.id]?.original===true&&DATA[u.id]?.complete!==false).length;
+      return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':count?'Учебный пример':'Тексты готовятся'};
     });
   }
   function renderUnits(part, open){
@@ -355,7 +392,7 @@
       const d=DATA[unit.id];
       const b=button('', 'reader-index-row',()=>{if(d)open(unit.id)});
       b.disabled=!d;
-      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+unit.num),node('small','',d?d.title+' · учебный пример':'Текст пока не добавлен'));
+      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num)),node('small','',d?d.title+' · '+(d.original?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
       const ar=node('span','reader-index-ar',d?.arabicTitle||unit.name||'');ar.lang='ar';ar.dir='rtl';
       b.append(l,ar,node('span','reader-chevron',d?'›':'·'));host.append(b);
     }
@@ -363,11 +400,14 @@
   // Context-specific glosses are preferred. A repeated exact vocalized form
   // is a fallback only if all annotated occurrences agree.
   const glosses=new Map();
-  for(const d of Object.values(DATA))for(const sentence of d.sentences||[])for(const [ar,ru] of sentence.t||[]){
-    if(!ru)continue;
-    const k=ar.normalize('NFC').replace(/[،؛؟.!:()]/g,'');
-    if(!glosses.has(k))glosses.set(k,new Set());glosses.get(k).add(ru);
+  function addGlosses(d){
+    for(const section of d.texts?.length?d.texts:[d])for(const sentence of section.sentences||[])for(const [ar,ru] of sentence.t||[]){
+      if(!ru)continue;
+      const k=ar.normalize('NFC').replace(/[،؛؟.!:()]/g,'');
+      if(!glosses.has(k))glosses.set(k,new Set());glosses.get(k).add(ru);
+    }
   }
+  for(const d of Object.values(DATA))addGlosses(d);
   function exactGloss(word){
     if(word[1])return word[1];
     const g=glosses.get(word[0].normalize('NFC').replace(/[،؛؟.!:()]/g,''));
@@ -396,7 +436,7 @@
 
   // Reader settings are independent of the application's theme.
   const normalize = s => String(s||'').normalize('NFC').replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[إأآٱ]/g,'ا');
-  let active=null, selectionTimer=0, popup=null;
+  let active=null, selectionTimer=0, popup=null, renderGeneration=0;
   function pref(k, fallback){
     try{return root.localStorage?.getItem('rawdat.reader.'+k)||fallback}catch(e){return fallback}
   }
@@ -409,7 +449,7 @@
     }
   }
   function leave(){
-    clearTimeout(selectionTimer);closePopup();active=null;
+    renderGeneration++;clearTimeout(selectionTimer);closePopup();active=null;
   }
   function visible(){return active&&active.host.isConnected&&!$('#s-byy-reader').classList.contains('hidden');}
   function positionPopup(){
@@ -492,13 +532,30 @@
   function applySize(screen,size){
     screen.style.setProperty('--reader-font-size',size+'px');save('size',size);
   }
-  function render(id,opts={}){
+  let pendingSection=null;
+  function render(id,opts={},textIndex){
+    if(textIndex==null&&pendingSection?.id===id)textIndex=pendingSection.index;
+    pendingSection=null;
     leave();
-    const d=DATA[id],host=$('#byy-reading-content'),screen=$('#s-byy-reader');host.replaceChildren();
-    if(!d){host.append(node('p','reader-index-hint','Текст пока не добавлен.'));return;}
+    const generation=renderGeneration;
+    const unit=DATA[id],host=$('#byy-reading-content'),screen=$('#s-byy-reader');host.replaceChildren();
+    if(!unit){host.append(node('p','reader-index-hint','Текст пока не добавлен.'));return;}
+    if(unit.lazy){
+      $('#byy-reader-title').textContent='Байна йадайк';
+      $('#byy-reader-subtitle').textContent=unit.title;
+      host.append(node('p','reader-index-hint','Загружаем оригинальный текст…'));
+      loadUnit(id).then(()=>{if(renderGeneration===generation)render(id,opts,textIndex);}).catch(()=>{
+        if(renderGeneration!==generation)return;
+        host.replaceChildren(node('p','reader-index-hint','Не удалось загрузить текст. Проверьте подключение.'),button('Повторить','reader-page-pill',()=>render(id,opts,textIndex)));
+      });return;
+    }
+    const sections=unit.texts?.length?unit.texts:[unit];
+    const sectionIndex=Math.max(0,Math.min(sections.length-1,Number(textIndex)||0));
+    const d=sections[sectionIndex];
+    const readSection=i=>{render(id,opts,i);root.scrollTo?.({top:0,behavior:'instant'});};
     const ajur=id.startsWith('ajur-');
     $('#byy-reader-title').textContent=ajur?'Аль-Аджрумия':'Байна йадайк';
-    const sub=$('#byy-reader-subtitle');if(sub)sub.textContent=d.title;
+    const sub=$('#byy-reader-subtitle');if(sub)sub.textContent=sections.length>1?unit.title+' · '+(sectionIndex+1)+'/'+sections.length:d.title;
     if(!$('#reader-amiri-font')) {const link=node('link');link.id='reader-amiri-font';link.rel='stylesheet';link.href='fonts/amiri.css';doc.head.append(link);}
     setNight(screen,pref('night','0')==='1');
     applySize(screen,Math.max(23,Math.min(40,Number(pref('size','28'))||28)));
@@ -507,16 +564,22 @@
     };
     const theme=$('#reader-theme-toggle');if(theme)theme.onclick=()=>setNight(screen,screen.dataset.readerNight!=='true');
     const search=$('#reader-search-toggle');if(search)search.onclick=()=>{const f=$('#reader-search-box');f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input').focus();};
-    const keys=Object.keys(DATA).filter(k=>ajur?k.startsWith('ajur-'):k.startsWith('byy-'));
+    const keys=Object.keys(DATA).filter(k=>ajur?k.startsWith('ajur-'):k.startsWith('byy-')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     const at=keys.indexOf(id);
     const article=node('article','reader-article');
-    const pageHead=node('div','reader-page-heading'); pageHead.append(node('span','reader-page-number',String(at+1)),node('span','reader-page-rule'),node('span','reader-page-label',d.arabicTitle));article.append(pageHead);
+    const pageHead=node('div','reader-page-heading'); pageHead.append(node('span','reader-page-number',String(d.printPage||d.page||at+1)),node('span','reader-page-rule'),node('span','reader-page-label',d.arabicTitle));article.append(pageHead);
+    if(sections.length>1){
+      const sectionNav=node('nav','reader-section-nav');sectionNav.setAttribute('aria-label','Тексты вахьды');
+      const select=node('select','reader-section-select');select.setAttribute('aria-label','Выбрать текст вахьды');
+      sections.forEach((section,i)=>{const option=node('option','',(i+1)+'. '+section.title);option.value=String(i);option.selected=i===sectionIndex;select.append(option);});
+      select.addEventListener('change',()=>readSection(Number(select.value)));sectionNav.append(select);article.append(sectionNav);
+    }
     const title=node('h2','reader-title-ar',d.arabicTitle);title.lang='ar';title.dir='rtl';article.append(title);
     if(d.basmala){const bs=node('div','reader-basmala','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ');bs.dir='rtl';bs.lang='ar';article.append(bs);}
     const words=node('div','reader-arabic');words.lang='ar';words.dir='rtl';
     let index=0,para=null;const tokens=[];
     d.sentences.forEach((sent,si)=>{
-      const speaker=d.format==='dialogue' ? d.speakers?.[sent.speaker] : null;
+      const speaker=d.speakers?.[sent.speaker]||null;
       if(speaker){
         const turn=node('div','reader-dialogue-turn');turn.dataset.speaker=sent.speaker;
         const name=node('div','reader-dialogue-speaker',speaker.ar+':');name.lang='ar';name.dir='rtl';name.setAttribute('aria-label',speaker.ru||speaker.ar);
@@ -553,22 +616,22 @@
     }
     article.append(toolRow);
     const translation=node('details','reader-full-translation');
-    translation.append(node('summary','reader-page-pill','Перевод главы'));
+    translation.append(node('summary','reader-page-pill',ajur?'Перевод главы':'Перевод текста'));
     const translationBody=node('div','reader-full-translation-body');
     for(const sentence of d.sentences){
-      const p=node('p','');const speaker=d.format==='dialogue' ? d.speakers?.[sentence.speaker] : null;
+      const p=node('p','');const speaker=d.speakers?.[sentence.speaker]||null;
       if(speaker){p.append(node('strong','reader-translation-speaker',(speaker.ru||speaker.ar)+': '),doc.createTextNode(sentence.ru));}else p.textContent=sentence.ru;
       translationBody.append(p);
     }translation.append(translationBody);
     article.append(translation);
     if(opts.lesson)article.append(button('Урок и упражнения','reader-page-pill reader-classic',()=>opts.lesson(id)));
-    article.append(node('small','reader-source',d.source||''));host.append(article);
+    article.append(node('small','reader-source',[d.source,d.printPage||d.page?'Стр. '+(d.printPage||d.page):'',d.pdfPage?'PDF: '+d.pdfPage:''].filter(Boolean).join(' · ')));host.append(article);
     const footer=node('div','reader-book-footer');
-    const prev=button('‹','reader-page-arrow',()=>opts.next?.(keys[at-1]));prev.disabled=at<=0;prev.setAttribute('aria-label','Предыдущая глава');
-    const next=button('›','reader-page-arrow',()=>opts.next?.(keys[at+1]));next.disabled=at>=keys.length-1;next.setAttribute('aria-label','Следующая глава');
+    const prev=button('‹','reader-page-arrow',()=>{if(sectionIndex>0){readSection(sectionIndex-1);return;} const key=keys[at-1];if(key){pendingSection={id:key,index:Math.max(0,(DATA[key]?.texts?.length||DATA[key]?.textCount||1)-1)};opts.next?.(key);}});prev.disabled=at<=0&&sectionIndex===0;prev.setAttribute('aria-label','Предыдущая глава');
+    const next=button('›','reader-page-arrow',()=>sectionIndex<sections.length-1?readSection(sectionIndex+1):opts.next?.(keys[at+1]));next.disabled=at>=keys.length-1&&sectionIndex===sections.length-1;next.setAttribute('aria-label','Следующая глава');
     const center=button('','reader-page-center',()=>opts.contents?.());
-    const meter=node('div','reader-page-progress'),fill=node('i');fill.style.width=((at+1)/keys.length*100)+'%';meter.append(fill);
-    center.append(node('span','reader-page-list','☰'),node('span','reader-page-count','Глава '+(at+1)+' из '+keys.length),meter);
+    const meter=node('div','reader-page-progress'),fill=node('i');fill.style.width=(((at+(sectionIndex+1)/sections.length)/keys.length)*100)+'%';meter.append(fill);
+    center.append(node('span','reader-page-list','☰'),node('span','reader-page-count',ajur?'Глава '+(at+1)+' из '+keys.length:'Вахьда '+(unit.originalUnit||id.match(/u(\d+)$/)?.[1])+' · Текст '+(sectionIndex+1)+' из '+sections.length),meter);
     center.setAttribute('aria-label','Оглавление');footer.append(prev,center,next);host.append(footer);
     const searchBox=$('#reader-search-box');if(searchBox){
       searchBox.hidden=true;const input=searchBox.querySelector('input');input.value='';
@@ -605,5 +668,5 @@
     root.visualViewport?.addEventListener('resize',positionPopup);
     doc.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup()});
   }
-  root.RawdatReader={renderIndex,renderUnits,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA};
+  root.RawdatReader={renderIndex,renderUnits,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA,loadUnit};
 })(typeof window!=='undefined'?window:globalThis);
