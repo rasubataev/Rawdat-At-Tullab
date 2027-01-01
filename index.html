@@ -11,8 +11,8 @@
 <title>Rawdat At-Tullab</title>
 <link rel="apple-touch-icon" href="icons/app-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=23">
-<link rel="stylesheet" href="byy-reader.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="byy-reader.css?v=24">
 
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -64,10 +64,10 @@
   <!-- ===================== HOME ===================== -->
 
   <section id="s-home" class="screen" aria-label="Главная">
-    <header class="home-head">
+    <header class="home-head classic-head">
       <div class="home-brand">
-        <img src="icons/home/logo.webp" alt="" width="50" height="50">
-        <div><strong lang="ar" dir="rtl">روضة الطلاب</strong>Rawdat At-Tullab</div>
+        <img src="icons/home/logo.webp" alt="" width="38" height="38">
+        <div><small>Добро пожаловать</small><strong lang="ar" dir="rtl">روضة الطلاب</strong></div>
       </div>
       <div class="home-tools">
         <button type="button" data-act="home-search" aria-label="Поиск слов">
@@ -76,37 +76,44 @@
         <button type="button" data-act="home-notifications" aria-label="Уведомления">
           <svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 3.8 1 5 2 7H3c1-2 2-3.2 2-7ZM10 20a2.4 2.4 0 0 0 4 0M12 2V1"/></svg>
         </button>
+        <button type="button" data-act="toggle-theme" aria-label="Тема">
+          <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
       </div>
     </header>
 
-    <div class="daily-panel">
-      <div class="home-banner">
-        <div id="hero-greeting"><span lang="ar" dir="rtl">السلام عليكم</span><bdi id="hero-name"></bdi></div>
-        <h1>Время учиться</h1>
-        <p>Каждый день — шаг к знаниям</p>
-      </div>
-      <div class="daily-body">
-        <div class="daily-heading">
-          <h2>Цель на сегодня</h2>
-          <span class="streak" aria-label="Серия дней">
-            <svg viewBox="0 0 24 24"><path d="M12 22c5 0 8-3.8 8-8 0-3.2-1.6-6.3-4-8 .2 2-.3 3.8-1.6 4.7C14.3 7 12.6 4 9 2c1 5-5 7-5 12 0 4.2 3 8 8 8Z"/><path d="M9 21c-1-3 1-5 3-7 0 2 4 4 3 7"/></svg>
-            <span id="hero-streak"></span>
-          </span>
+    <div class="daily-panel classic-hero">
+      <div class="hero-top">
+        <div class="hero-left">
+          <div class="hero-greeting" id="hero-greeting"><span lang="ar" dir="rtl">السلام عليكم</span><bdi id="hero-name"></bdi></div>
+          <h1 class="hero-title">Rawdat At-Tullab</h1>
+          <div class="hero-subtitle">Время для повторения</div>
         </div>
+        <div class="hero-brand-ar" lang="ar" aria-hidden="true">بين<br>يديك</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-chip"><div class="stat-n" id="hero-due-count">0</div><div class="stat-l">К повтору</div></div>
+        <div class="stat-chip"><div class="stat-n" id="hero-streak">0</div><div class="stat-l">Серия дней</div></div>
+        <div class="stat-chip"><div class="stat-n" id="hero-today">0</div><div class="stat-l">Сегодня</div></div>
+      </div>
+      <div class="classic-goal">
         <div class="daily-counts" aria-live="polite">
-          <span><strong id="hero-today"></strong> <span id="goal-total"></span></span>
-          <span id="goal-remaining"></span>
+          <span>Цель <span id="goal-total"></span></span><span id="goal-remaining"></span>
         </div>
         <div class="daily-track" role="progressbar" aria-label="Дневная цель" aria-valuemin="0"><i></i></div>
-        <button type="button" class="btn btn-primary" data-act="start-daily">
-          <svg viewBox="0 0 24 24"><path d="M6 4.8a1.5 1.5 0 0 1 2.3-1.3l12 7.2a1.5 1.5 0 0 1 0 2.6l-12 7.2A1.5 1.5 0 0 1 6 19.2Z"/></svg>
-          <span id="daily-action"></span>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="btn-hero primary" data-act="start-daily">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <span id="daily-action">Повторить</span>
         </button>
-        <button type="button" class="due-link" data-act="start-review">
-          <span id="hero-due"></span>
-          <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+        <button type="button" class="btn-hero ghost" data-go="s-learn">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Учёба
         </button>
       </div>
+      <button type="button" class="due-link" data-act="start-review">
+        <span id="hero-due"></span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
     </div>
 
     <button type="button" class="home-resume" data-act="resume-lesson" hidden>
@@ -861,15 +868,15 @@
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.2.108/pdf.worker.min.mjs';
   window.pdfjsLib = pdfjsLib;
 </script>
-<script src="word-vowels.js?v=23"></script>
-<script src="word-relations.js?v=23"></script>
-<script src="verb-pairs.js?v=23"></script>
-<script src="byy-verified-vocab.js?v=23"></script>
-<script src="byy-context-vocab.js?v=23"></script>
-<script src="ajur-reading.js?v=23"></script>
-<script src="byy-reading-manifest.js?v=23"></script>
-<script src="byy-reader.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="word-vowels.js?v=24"></script>
+<script src="word-relations.js?v=24"></script>
+<script src="verb-pairs.js?v=24"></script>
+<script src="byy-verified-vocab.js?v=24"></script>
+<script src="byy-context-vocab.js?v=24"></script>
+<script src="ajur-reading.js?v=24"></script>
+<script src="byy-reading-manifest.js?v=24"></script>
+<script src="byy-reader.js?v=24"></script>
+<script src="app.js?v=24"></script>
 
 </body>
 </html>
