@@ -1,304 +1,8 @@
-/* Rawdat — offline interactive reading. BYY demo is original; Ajurrumiyya data comes from the user's PDF. */
+/* Rawdat — offline interactive reading from the supplied source books. */
 (function(root){
   'use strict';
-  const DATA = {
-  "byy-p1-u1": {
-    "title": "Знакомство",
-    "arabicTitle": "التَّعَارُفُ",
-    "format": "dialogue",
-    "source": "Учебный диалог по лексике первой вахьды (не оригинал учебника).",
-    "speakers": {
-      "ahmad": {
-        "ar": "أَحْمَدُ",
-        "ru": "Ахмад"
-      },
-      "umar": {
-        "ar": "عُمَرُ",
-        "ru": "Умар"
-      }
-    },
-    "sentences": [
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "السَّلَامُ",
-            "мир"
-          ],
-          [
-            "عَلَيْكُمْ",
-            "вам"
-          ]
-        ],
-        "end": ".",
-        "ru": "Мир вам!",
-        "tap": {
-          "0": [
-            0,
-            1
-          ],
-          "1": [
-            0,
-            1
-          ]
-        }
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "وَعَلَيْكُمُ",
-            "и вам"
-          ],
-          [
-            "السَّلَامُ",
-            "мир"
-          ]
-        ],
-        "end": ".",
-        "ru": "И вам мир!",
-        "tap": {
-          "0": [
-            0,
-            1
-          ],
-          "1": [
-            0,
-            1
-          ]
-        }
-      },
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "مَا",
-            "что / какой"
-          ],
-          [
-            "اسْمُكَ",
-            "твоё имя"
-          ]
-        ],
-        "end": "؟",
-        "ru": "Как тебя зовут?"
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "اسْمِي",
-            "моё имя"
-          ],
-          [
-            "عُمَرُ",
-            "Умар"
-          ]
-        ],
-        "end": ".",
-        "ru": "Меня зовут Умар."
-      },
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "مِنْ",
-            "из"
-          ],
-          [
-            "أَيْنَ",
-            "где"
-          ],
-          [
-            "أَنْتَ",
-            "ты"
-          ]
-        ],
-        "end": "؟",
-        "ru": "Откуда ты?",
-        "p": {
-          "0:1": "откуда",
-          "1:2": "где ты"
-        }
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "أَنَا",
-            "я"
-          ],
-          [
-            "مِنْ",
-            "из"
-          ],
-          [
-            "بَاكِسْتَانَ",
-            "Пакистана"
-          ]
-        ],
-        "end": ".",
-        "ru": "Я из Пакистана.",
-        "p": {
-          "1:2": "из Пакистана",
-          "0:1": "я из…"
-        }
-      },
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "هَلْ",
-            "ли? (вопросительная частица)"
-          ],
-          [
-            "أَنْتَ",
-            "ты"
-          ],
-          [
-            "مُهَنْدِسٌ",
-            "инженер"
-          ]
-        ],
-        "end": "؟",
-        "ru": "Ты инженер?",
-        "p": {
-          "0:1": "ты ли…?",
-          "1:2": "ты инженер"
-        }
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "نَعَمْ،",
-            "да"
-          ],
-          [
-            "أَنَا",
-            "я"
-          ],
-          [
-            "مُهَنْدِسٌ",
-            "инженер"
-          ]
-        ],
-        "end": ".",
-        "ru": "Да, я инженер.",
-        "p": {
-          "1:2": "я инженер",
-          "0:1": "да, я…"
-        }
-      },
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "كَيْفَ",
-            "как"
-          ],
-          [
-            "حَالُكَ",
-            "твои дела / состояние"
-          ]
-        ],
-        "end": "؟",
-        "ru": "Как твои дела?"
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "أَنَا",
-            "я"
-          ],
-          [
-            "بِخَيْرٍ،",
-            "в порядке"
-          ],
-          [
-            "الْحَمْدُ",
-            "хвала"
-          ],
-          [
-            "لِلَّهِ",
-            "Аллаху"
-          ]
-        ],
-        "end": ".",
-        "ru": "У меня всё хорошо, хвала Аллаху.",
-        "p": {
-          "0:1": "у меня всё хорошо",
-          "1:2": "в порядке, хвала…",
-          "2:3": "хвала Аллаху",
-          "0:2": "у меня всё хорошо, хвала…",
-          "1:3": "в порядке, хвала Аллаху"
-        },
-        "tap": {
-          "2": [
-            2,
-            3
-          ],
-          "3": [
-            2,
-            3
-          ]
-        }
-      },
-      {
-        "speaker": "ahmad",
-        "t": [
-          [
-            "مَعَ",
-            "с"
-          ],
-          [
-            "السَّلَامَةِ",
-            "благополучием / безопасностью"
-          ]
-        ],
-        "end": ".",
-        "ru": "До свидания!",
-        "tap": {
-          "0": [
-            0,
-            1
-          ],
-          "1": [
-            0,
-            1
-          ]
-        }
-      },
-      {
-        "speaker": "umar",
-        "t": [
-          [
-            "مَعَ",
-            "с"
-          ],
-          [
-            "السَّلَامَةِ",
-            "благополучием / безопасностью"
-          ]
-        ],
-        "end": ".",
-        "ru": "До свидания!",
-        "tap": {
-          "0": [
-            0,
-            1
-          ],
-          "1": [
-            0,
-            1
-          ]
-        }
-      }
-    ],
-    "note": "При знакомстве مَا اسْمُكَ؟ означает «Как тебя зовут?», مِنْ أَيْنَ أَنْتَ؟ — «Откуда ты?». В именном предложении настоящее время обычно не требует глагола «быть»: أَنَا مُهَنْدِسٌ — «Я инженер». Суффикс ـكَ означает «твой» при обращении к мужчине, а ـِي — «мой»."
-  }
-};
+  // Only original user-supplied reading data; no generated sample dialogue.
+  const DATA = {};
   const originals=root.RAWDAT_BYY_READING||{};
   function normalizeOriginal(unit){
     const ts=Array.isArray(unit.texts)?unit.texts:Array.isArray(unit.sections)?unit.sections:null;
@@ -380,9 +84,8 @@
   function countTexts(n){return n+' '+(n%100>=11&&n%100<=14?'текстов':n%10===1?'текст':n%10>=2&&n%10<=4?'текста':'текстов');}
   function renderIndex(book, open){
     renderVolumes(book,$('#byy-reading-index'),open,p=>{
-      const count=(p.units||[]).filter(u=>DATA[u.id]).length;
       const originalCount=(p.units||[]).filter(u=>DATA[u.id]?.original===true&&DATA[u.id]?.complete!==false).length;
-      return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':count?'Учебный пример':'Тексты готовятся'};
+      return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':Number(p.num)===4?'Пока нет текстов':'Тексты готовятся'};
     });
   }
   function renderUnits(part, open){
@@ -392,7 +95,7 @@
       const d=DATA[unit.id];
       const b=button('', 'reader-index-row',()=>{if(d)open(unit.id)});
       b.disabled=!d;
-      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num)),node('small','',d?d.title+' · '+(d.original?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
+      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num+(Number(part.num)%2===0&&unit.num<=8?8:0))),node('small','',d?d.title+' · '+countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'Текст пока не добавлен'));
       const ar=node('span','reader-index-ar',d?.arabicTitle||unit.name||'');ar.lang='ar';ar.dir='rtl';
       b.append(l,ar,node('span','reader-chevron',d?'›':'·'));host.append(b);
     }
@@ -570,8 +273,8 @@
     const pageHead=node('div','reader-page-heading'); pageHead.append(node('span','reader-page-number',String(d.printPage||d.page||at+1)),node('span','reader-page-rule'),node('span','reader-page-label',d.arabicTitle));article.append(pageHead);
     if(sections.length>1){
       const sectionNav=node('nav','reader-section-nav');sectionNav.setAttribute('aria-label','Тексты вахьды');
-      const select=node('select','reader-section-select');select.setAttribute('aria-label','Выбрать текст вахьды');
-      sections.forEach((section,i)=>{const option=node('option','',(i+1)+'. '+section.title);option.value=String(i);option.selected=i===sectionIndex;select.append(option);});
+      const select=node('select','reader-section-select');select.dir='rtl';select.setAttribute('aria-label','Выбрать текст вахьды');
+      sections.forEach((section,i)=>{const heading=section.arabicTitle||section.title;const option=node('option','',heading+(section.title&&section.title!==heading?' · '+section.title:''));option.value=String(i);option.selected=i===sectionIndex;select.append(option);});
       select.addEventListener('change',()=>readSection(Number(select.value)));sectionNav.append(select);article.append(sectionNav);
     }
     const title=node('h2','reader-title-ar',d.arabicTitle);title.lang='ar';title.dir='rtl';article.append(title);
