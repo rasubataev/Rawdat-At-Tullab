@@ -5639,6 +5639,10 @@ function openReadingPart(id) {
 }
 function openReadingUnit(id, {stack=true} = {}) {
   if (!RawdatReader.has(id)) return;
+  if (id.startsWith('byy-')) {
+    const byyPart=id.match(/^byy-p\d+/)?.[0];
+    if(byyPart&&findPart('byy',byyPart))READING_PART_ID=byyPart;
+  }
   if (id.startsWith('ajur-')) {
     STATE.lastMaterial = {type:'lesson', id};
     if (!STATE.lessonsRead) STATE.lessonsRead = {};
