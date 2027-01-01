@@ -43,7 +43,11 @@ assert.equal(Object.keys(reader.data).filter(k=>k.startsWith('ajur-')).length,26
 assert.ok(read('app.js').includes("const cur = $$('.screen').find"),'navigation regression');
 assert.ok(!read('byy-reader.js').includes('не оригинал учебника'),'generated demo still present');
 assert.ok(read('byy-reader.js').includes('section.arabicTitle||section.title'),'original headings not used in selector');
+assert.ok(read('byy-reader.js').includes('const note=ajur&&d.note'),'BYY sharh still active');
+assert.ok(read('app.js').includes("case 's-byy-menu': RawdatReader.renderCatalogue"),'catalogue route missing');
+assert.ok(read('app.js').includes("case 's-byy-reading-units': renderByyUnits()"),'unified words/reading route missing');
 const index=read('index.html');
+assert.ok(index.includes('id="byy-catalogue"')&&index.includes('id="byy-mode-tabs"'),'catalogue or switch missing');
 assert.ok(index.indexOf('byy-reading-manifest.js')>=0&&index.indexOf('byy-reading-manifest.js')<index.indexOf('byy-reader.js'),'script order');
 const sw=read('sw.js');
 for(const m of Object.values(manifest))assert.ok(sw.includes(m.file),'offline file missing');
