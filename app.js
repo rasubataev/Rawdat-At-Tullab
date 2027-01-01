@@ -5588,9 +5588,10 @@ function updateDailyPanel() {
   const { done, due, remaining } = dailyReview();
   const days = STATE.streak.current;
   const day = { one: 'день', few: 'дня', many: 'дней' }[dayForms.select(days)] || 'дней';
-  $('#hero-streak').textContent = days ? `${days} ${day}` : 'Начни серию';
+  $('#hero-streak').textContent = formatCount(days || 0);
+  $('#hero-due-count').textContent = formatCount(due.length);
   $('#hero-today').textContent = formatCount(done);
-  $('#goal-total').textContent = done > DAILY_GOAL ? pluralWords(done) + ' за день' : `из ${DAILY_GOAL} слов`;
+  $('#goal-total').textContent = `${formatCount(done)} / ${DAILY_GOAL}`;
   $('#goal-remaining').textContent = remaining
     ? `До цели ${remaining} ${pluralWords(remaining)}` : 'Цель достигнута';
   const track = $('.daily-panel .daily-track');
@@ -5598,7 +5599,7 @@ function updateDailyPanel() {
   track.setAttribute('aria-valuenow', Math.min(done, DAILY_GOAL));
   track.firstElementChild.style.width = Math.min(100, done / DAILY_GOAL * 100) + '%';
   $('#daily-action').textContent = !due.length ? 'Выбрать слова'
-    : done ? 'Продолжить повторение' : 'Начать повторение';
+    : 'Повторить';
   $('#hero-due').textContent = due.length
     ? `Всего к повторению · ${formatCount(due.length)} ${pluralWords(due.length)}`
     : 'Сейчас нет слов для повторения';
