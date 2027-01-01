@@ -41,6 +41,8 @@ for(const [id,meta] of Object.entries(manifest)){
 }
 assert.equal(Object.keys(reader.data).filter(k=>k.startsWith('ajur-')).length,26);
 assert.ok(read('app.js').includes("const cur = $$('.screen').find"),'navigation regression');
+assert.ok(!read('byy-reader.js').includes('не оригинал учебника'),'generated demo still present');
+assert.ok(read('byy-reader.js').includes('section.arabicTitle||section.title'),'original headings not used in selector');
 const index=read('index.html');
 assert.ok(index.indexOf('byy-reading-manifest.js')>=0&&index.indexOf('byy-reading-manifest.js')<index.indexOf('byy-reader.js'),'script order');
 const sw=read('sw.js');
