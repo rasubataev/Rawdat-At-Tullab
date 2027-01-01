@@ -82,22 +82,56 @@
     }
   }
   function countTexts(n){return n+' '+(n%100>=11&&n%100<=14?'текстов':n%10===1?'текст':n%10>=2&&n%10<=4?'текста':'текстов');}
+  function renderCatalogue(book,open){
+    const host=$('#byy-catalogue');if(!host||!book)return;host.replaceChildren();
+    for(let i=0;i<COLORS.length;i++){
+      const c=COLORS[i],group=node('section','byy-book-card');
+      group.style.setProperty('--volume-color',c.color);
+      const heading=node('div','byy-book-heading'),cover=node('span','byy-book-cover');
+      cover.setAttribute('aria-hidden','true');
+      const labels=node('div','byy-book-labels');labels.append(node('h2','',c.label),node('small','',['Начальный уровень','Средний уровень','Продвинутый уровень','Высший уровень'][i]));
+      heading.append(cover,labels);group.append(heading);
+      const grid=node('div','byy-volume-grid');
+      (book.parts||[]).slice(i*2,i*2+2).forEach((part,j)=>{
+        const count=(part.units||[]).reduce((n,u)=>{const d=DATA[u.id];return n+(d?.texts?.length||d?.textCount||0);},0);
+        const tile=button('','byy-volume-tile',()=>open(part.id));
+        const top=node('div','byy-volume-top');top.append(node('strong','','Том '+(j+1)),node('span','reader-chevron','›'));
+        tile.append(top,node('small','byy-volume-range','Вахьды '+(j?9:1)+'–'+(j?16:8)),node('span','byy-volume-count',count?countTexts(count):'Слова доступны'));
+        grid.append(tile);
+      });group.append(grid);host.append(group);
+    }
+  }
   function renderIndex(book, open){
     renderVolumes(book,$('#byy-reading-index'),open,p=>{
       const originalCount=(p.units||[]).filter(u=>DATA[u.id]?.original===true&&DATA[u.id]?.complete!==false).length;
       return {label:originalCount?originalCount+' из '+(p.units||[]).length+' вахьд':Number(p.num)===4?'Пока нет текстов':'Тексты готовятся'};
     });
   }
-  function renderUnits(part, open){
-    const host=$('#byy-reading-units');host.replaceChildren();
+  function renderUnits(part, open, options={}){
+    const host=$('#byy-reading-units');if(!host||!part)return;host.replaceChildren();
     $('#byy-reading-units-title').textContent=volumeLabel(part);
+    const mode=options.mode==='words'?'words':'reading',tabs=$('#byy-mode-tabs');
+    if(tabs){
+      tabs.replaceChildren();
+      for(const [key,label] of [['words','Слова'],['reading','Чтение']]){
+        const b=button(label,'byy-mode-tab',()=>options.onMode?.(key));b.setAttribute('aria-pressed',String(mode===key));tabs.append(b);
+      }
+    }
+    const hint=$('#byy-volume-hint');if(hint)hint.textContent=mode==='words'?'Карточки и интервальное повторение':'Оригинальные тексты с переводом';
     for(const unit of part.units||[]){
-      const d=DATA[unit.id];
-      const b=button('', 'reader-index-row',()=>{if(d)open(unit.id)});
-      b.disabled=!d;
-      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num+(Number(part.num)%2===0&&unit.num<=8?8:0))),node('small','',d?d.title+' · '+countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'Текст пока не добавлен'));
+      const d=DATA[unit.id],num=d?.originalUnit||unit.num+(Number(part.num)%2===0&&unit.num<=8?8:0);
+      const stats=options.wordStats?.(unit)||{},hasWords=Boolean(!unit.locked&&(unit.words||[]).length);
+      const b=button('', 'reader-index-row byy-unit-row',()=>mode==='words'?options.openWords?.(unit.id):d&&open(unit.id));
+      b.disabled=mode==='words'?!hasWords:!d;
+      const badge=node('span','byy-unit-number',String(num));badge.setAttribute('aria-hidden','true');
+      const l=node('div','reader-index-label');l.append(node('strong','',d?.title||'Вахьда '+num));
+      const status=mode==='words'?(hasWords?(stats.learned||0)+' из '+(stats.total||(unit.words||[]).length)+' слов выучено':'Слова пока недоступны'):(d?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'Текст пока не добавлен');
+      l.append(node('small','',status));
+      if(mode==='words'&&hasWords){const meter=node('div','byy-unit-meter'),bar=node('i');bar.style.width=Math.max(0,Math.min(100,stats.pct||0))+'%';meter.append(bar);l.append(meter);}
       const ar=node('span','reader-index-ar',d?.arabicTitle||unit.name||'');ar.lang='ar';ar.dir='rtl';
-      b.append(l,ar,node('span','reader-chevron',d?'›':'·'));host.append(b);
+      b.append(badge,l,ar,node('span','reader-chevron',b.disabled?'·':'›'));
+      b.setAttribute('aria-label','Вахьда '+num+' · '+(d?.title||unit.name||'')+' · '+status);
+      host.append(b);
     }
   }
   // Context-specific glosses are preferred. A repeated exact vocalized form
@@ -371,5 +405,5 @@
     root.visualViewport?.addEventListener('resize',positionPopup);
     doc.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup()});
   }
-  root.RawdatReader={renderIndex,renderUnits,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA,loadUnit};
+  root.RawdatReader={renderCatalogue,renderIndex,renderUnits,renderVolumes,volumeLabel,render,leave,has:id=>!!DATA[id],lookup,data:DATA,loadUnit};
 })(typeof window!=='undefined'?window:globalThis);
