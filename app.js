@@ -5362,7 +5362,7 @@ function runScreenRender(id) {
     case 's-byy-menu': RawdatReader.renderCatalogue(findBook('byy'),openReadingPart); break;
     case 's-byy-reading': RawdatReader.renderIndex(findBook('byy'), openReadingPart); break;
     case 's-byy-reading-units': renderByyUnits(); break;
-    case 's-byy-reader': RawdatReader.render(READING_UNIT_ID, {next: id => openReadingUnit(id, {stack:false}), contents: back, lesson: READING_UNIT_ID.startsWith('ajur-') && LESSONS[READING_UNIT_ID] ? id => openLesson(id, {classic:true}) : null}); break;
+    case 's-byy-reader': RawdatReader.render(READING_UNIT_ID, {next: id => openReadingUnit(id, {stack:false}), contents: back, lesson: READING_UNIT_ID.startsWith('ajur-') && LESSONS[READING_UNIT_ID] ? id => openLesson(id, {classic:true}) : null}, READING_TEXT_INDEX); break;
     case 's-units': renderUnits(); break;
     case 's-unit': renderUnit(); break;
     case 's-decks': renderDecks(); break;
@@ -5633,7 +5633,7 @@ function renderBooks() {
 
 
 let BOOK_ID = null, PART_ID = null, UNIT_ID = null;
-let READING_PART_ID = null, READING_UNIT_ID = null;
+let READING_PART_ID = null, READING_UNIT_ID = null, READING_TEXT_INDEX;
 let BYY_MODE = 'reading';
 function openReadingPart(id) {
   if (!findPart('byy', id)) return;
@@ -5652,11 +5652,11 @@ function renderByyUnits(){
     }
   });
 }
-function openReadingUnit(id, {stack=true} = {}) {
+function openReadingUnit(id, {stack=true,sectionIndex} = {}) {
   if (!RawdatReader.has(id)) return;
   if (id.startsWith('byy-')) {
     const byyPart=id.match(/^byy-p\d+/)?.[0];
-    if(byyPart&&findPart('byy',byyPart)){READING_PART_ID=byyPart;BOOK_ID='byy';PART_ID=byyPart;BYY_MODE='reading';}
+    if(byyPart&&findPart('byy',byyPart)){READING_PART_ID=byyPart;BOOK_ID='byy';PART_ID=byyPart;BYY_MODE='reading';RawdatReader.setExpandedUnit?.(id);}
   }
   if (id.startsWith('ajur-')) {
     STATE.lastMaterial = {type:'lesson', id};
@@ -5664,7 +5664,7 @@ function openReadingUnit(id, {stack=true} = {}) {
     STATE.lessonsRead[id] = now();
     markActivity();
   }
-  READING_UNIT_ID = id; navigate('s-byy-reader', {stack});
+  READING_UNIT_ID = id; READING_TEXT_INDEX = sectionIndex; navigate('s-byy-reader', {stack});
 }
 let PDF_BOOK_ID = null, PDF_SOURCE = 'book', PDF_OBJ_URL = null, PDF_DOC = null, PDF_OBSERVER = null;
 let PDF_RENDER_TOKEN = 0;
