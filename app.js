@@ -4824,8 +4824,9 @@ const BYY_CONTEXT = window.RAWDAT_BYY_CONTEXT || {translations:[],groups:[]};
 const CONTEXT_PATCHES = new Map((BYY_CONTEXT.translations||[]).map(p=>[p.unit+'\u001f'+rawPair(p.ar,p.ru),p]));
 const VERIFIED_VOCAB = Object.fromEntries(Object.entries(window.RAWDAT_VERIFIED_VOCAB||{}).map(([uid,entry])=>[uid,{...entry,words:entry.words.map(row=>{
   const [ar,ru,id,oldPairs]=row,p=CONTEXT_PATCHES.get(uid+'\u001f'+rawPair(ar,ru));
-  return p && p.newRu && p.newRu!==ru ? [ar,p.newRu,id,[...(oldPairs||[]),[ar,ru]]] : row;
+  return p && p.newRu && (p.newRu!==ru||p.newAr&&p.newAr!==ar) ? [p.newAr||ar,p.newRu,id,[...(oldPairs||[]),[ar,ru]]] : row;
 })}]));
+const CONTEXT_RELATION_SKIP=new Set((BYY_CONTEXT.translations||[]).filter(p=>p.newSense).map(p=>rawPair(p.newAr||p.ar,p.newRu)));
 const NUMBER_DIRECT=new Map(), NUMBER_REPLACE=new Map(), NUMBER_SOURCES=new Map(), NUMBER_SHARED=new Map();
 
 const VERIFIED_PAIR_IDS = new Map(), VERIFIED_LEGACY_IDS = new Map(), VERIFIED_CANONICAL = new Map();
@@ -4877,7 +4878,7 @@ for(const group of BYY_CONTEXT.groups||[]){
  if(!unit||!Array.isArray(group.members)||group.members.length<2)continue;
  const indices=group.members.map(([ar,ru])=>{
    const patch=CONTEXT_PATCHES.get(group.unit+'\u001f'+rawPair(ar,ru));
-   return unit.words.findIndex(w=>w[0]===ar&&(w[1]===ru||w[1]===patch?.newRu));
+   return unit.words.findIndex(w=>(w[0]===ar||w[0]===patch?.newAr)&&(w[1]===ru||w[1]===patch?.newRu));
  });
  if(indices.some(i=>i<0)||new Set(indices).size!==indices.length)continue;
  const plan=numberUnitPlans.get(unit.id)||new Map();
@@ -5016,7 +5017,7 @@ function migrateState(p) {
     const verified=verifiedVocabInfo(old.ar,ru);
     const id = verified?.id||keyOf(old.ar, ru);
     const [ar, answer] = canonicalVocabPair(old.ar,ru);
-    if(verified&&(oldId!==id||VERIFIED_MERGE_IDS.has(id))&&!vocabLegacy[oldId])vocabLegacy[oldId]={...old,ru};
+    if(verified&&(oldId!==id||VERIFIED_MERGE_IDS.has(id)||CONTEXT_RELATION_SKIP.has(rawPair(ar,answer))&&rawPair(old.ar,ru)!==rawPair(ar,answer))&&!vocabLegacy[oldId])vocabLegacy[oldId]={...old,ru};
     if (pair && rawPair(old.ar, ru) !== rawPair(...pair.combined)) {
       const rawId = 'p:' + rawPair(old.ar, ru);
       if (!legacy[rawId] || (old.last || 0) >= (legacy[rawId].last || 0)) legacy[rawId] = {...old, ru};
@@ -6114,6 +6115,7 @@ function renderUnit() {
 // Дополнительные лексические сведения не меняют исходные карточки и сроки SRS.
 const BYY_RELATIONS_KEYS = new Set((BOOKS.find(b => b.id === 'byy')?.parts || []).flatMap(p => (p.units || []).flatMap(u => (u.words || []).map(w => keyOf(w[0], w[1])))));
 function wordRelations(ar, ru) {
+  if(CONTEXT_RELATION_SKIP.has(rawPair(ar,ru)))return {s:[],a:[]};
   const key = JSON.stringify([ar, ru || '']);
   const source = window.RAWDAT_WORD_RELATIONS || {};
   const pair = VERB_PAIR_ALIASES.get(rawPair(ar, ru));
