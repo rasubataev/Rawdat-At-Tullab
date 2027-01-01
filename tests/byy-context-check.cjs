@@ -49,6 +49,6 @@ for(const previousUnits of [initial.find(b=>b.id==='byy').parts.flatMap(p=>p.uni
  assert.deepEqual(JSON.parse(JSON.stringify(twice.cards)),JSON.parse(JSON.stringify(moved.cards)));
 }
 const html=read('index.html'),sw=read('sw.js');
-assert.ok(html.indexOf('byy-context-vocab.js?v=23')<html.indexOf('app.js?v=23'));
-assert.ok(html.includes('fc-form-label'));assert.ok(sw.includes('byy-context-vocab.js?v=23'));
+assert.ok(html.indexOf('byy-context-vocab.js?v=24')<html.indexOf('app.js?v=24'));
+assert.ok(html.includes('fc-form-label'));assert.ok(sw.includes('byy-context-vocab.js?v=24'));
 console.log({units:after.length,sourceRows:total(before),cardRows:total(after),pairs:context.groups.length,contextTranslations:context.translations.length});
