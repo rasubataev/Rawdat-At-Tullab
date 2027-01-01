@@ -377,6 +377,7 @@
       group.append(grid);host.append(group);
     }
   }
+  function countTexts(n){return n+' '+(n%100>=11&&n%100<=14?'текстов':n%10===1?'текст':n%10>=2&&n%10<=4?'текста':'текстов');}
   function renderIndex(book, open){
     renderVolumes(book,$('#byy-reading-index'),open,p=>{
       const count=(p.units||[]).filter(u=>DATA[u.id]).length;
@@ -391,7 +392,7 @@
       const d=DATA[unit.id];
       const b=button('', 'reader-index-row',()=>{if(d)open(unit.id)});
       b.disabled=!d;
-      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+unit.num),node('small','',d?d.title+' · '+(d.original?(d.texts?.length||d.textCount||1)+' текст(а)'+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
+      const l=node('div','reader-index-label');l.append(node('strong','', 'Вахьда '+(d?.originalUnit||unit.num)),node('small','',d?d.title+' · '+(d.original?countTexts(d.texts?.length||d.textCount||1)+(d.complete===false?' · добавляется':''):'учебный пример'):'Текст пока не добавлен'));
       const ar=node('span','reader-index-ar',d?.arabicTitle||unit.name||'');ar.lang='ar';ar.dir='rtl';
       b.append(l,ar,node('span','reader-chevron',d?'›':'·'));host.append(b);
     }
@@ -630,7 +631,7 @@
     const next=button('›','reader-page-arrow',()=>sectionIndex<sections.length-1?readSection(sectionIndex+1):opts.next?.(keys[at+1]));next.disabled=at>=keys.length-1&&sectionIndex===sections.length-1;next.setAttribute('aria-label','Следующая глава');
     const center=button('','reader-page-center',()=>opts.contents?.());
     const meter=node('div','reader-page-progress'),fill=node('i');fill.style.width=(((at+(sectionIndex+1)/sections.length)/keys.length)*100)+'%';meter.append(fill);
-    center.append(node('span','reader-page-list','☰'),node('span','reader-page-count',ajur?'Глава '+(at+1)+' из '+keys.length:'Вахьда '+id.match(/u(\d+)$/)?.[1]+' · Текст '+(sectionIndex+1)+' из '+sections.length),meter);
+    center.append(node('span','reader-page-list','☰'),node('span','reader-page-count',ajur?'Глава '+(at+1)+' из '+keys.length:'Вахьда '+(unit.originalUnit||id.match(/u(\d+)$/)?.[1])+' · Текст '+(sectionIndex+1)+' из '+sections.length),meter);
     center.setAttribute('aria-label','Оглавление');footer.append(prev,center,next);host.append(footer);
     const searchBox=$('#reader-search-box');if(searchBox){
       searchBox.hidden=true;const input=searchBox.querySelector('input');input.value='';
