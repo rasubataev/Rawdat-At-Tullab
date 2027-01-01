@@ -137,3 +137,39 @@ body.reader-open{padding-bottom:0}
 #s-byy-reader .reader-dialogue-speaker{white-space:normal;overflow-wrap:normal;word-break:normal}
 #s-byy-reader .reader-dialogue-turn{grid-template-columns:clamp(78px,23vw,124px) minmax(0,1fr)}
 @media(max-width:350px){#s-byy-reader .reader-dialogue-turn{grid-template-columns:70px minmax(0,1fr)}}
+
+/* Unified Bayna Yadayk catalogue: choose a book once, switch study mode within the volume. */
+.byy-catalogue-intro{padding:18px 20px 10px}
+.byy-catalogue-intro .reader-menu-ar{font-size:clamp(28px,6.8vw,40px);line-height:1.55}
+.byy-catalogue-intro p{margin:4px 0 0;color:var(--text-2);font-size:13px}
+.byy-catalogue{display:grid;grid-template-columns:1fr;gap:12px;margin:12px 16px 18px;max-width:760px}
+.byy-book-card{padding:13px 15px 14px;border:1px solid var(--border);border-radius:19px;background:var(--surface);min-width:0}
+.byy-book-heading{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.byy-book-cover{flex:0 0 25px;height:33px;border-radius:4px 7px 7px 4px;background:var(--volume-color);box-shadow:inset 4px 0 rgba(0,0,0,.18),inset -2px -2px rgba(255,255,255,.2)}
+.byy-book-labels{min-width:0}
+.byy-book-labels h2{color:var(--text);font-size:16px;line-height:1.25;font-weight:750;margin:0 0 3px}
+.byy-book-labels small{font-size:11px;color:var(--text-2);line-height:1.3}
+.byy-volume-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.byy-volume-tile{min-width:0;display:grid;gap:4px;align-content:start;text-align:left;padding:10px 11px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);color:var(--text);cursor:pointer}
+.byy-volume-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.byy-volume-top strong{font-size:15px;font-weight:750;line-height:1.2}
+.byy-volume-top .reader-chevron{font-size:20px;line-height:1;color:var(--text-3)}
+.byy-volume-range{display:block;color:var(--text-2);font-size:11px;line-height:1.3}
+.byy-volume-count{display:block;color:var(--text-2);font-size:11px;line-height:1.4;margin-top:3px}
+.byy-volume-tile:active,.byy-unit-row:active{transform:scale(.985)}
+.byy-volume-tile:focus-visible,.byy-mode-tab:focus-visible{outline:2px solid var(--brand-500);outline-offset:2px}
+.byy-volume-controls{max-width:640px;margin:16px 16px 10px}
+.byy-mode-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);padding:4px;gap:4px;border:1px solid var(--border);border-radius:14px}
+.byy-mode-tab{border:0;border-radius:10px;background:transparent;color:var(--text-2);font-size:14px;font-weight:700;min-height:40px;padding:8px 13px}
+.byy-mode-tab[aria-pressed=true]{color:var(--text);background:var(--surface);box-shadow:0 1px 5px rgba(0,0,0,.12)}
+.byy-volume-hint{margin:9px 0 0;text-align:center;color:var(--text-2);font-size:12px;line-height:1.4}
+.byy-unit-row{gap:10px;padding:12px;min-height:70px}
+.byy-unit-number{display:grid;place-items:center;flex:0 0 34px;height:34px;background:var(--surface-2);color:var(--brand-500);border-radius:10px;border:1px solid var(--border);font-size:13px;font-weight:750}
+.byy-unit-row .reader-index-ar{max-width:39%;font-size:18px;line-height:1.5}
+.byy-unit-row .reader-index-label strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.byy-unit-row .reader-index-label small{font-size:11px}
+.byy-unit-row .reader-chevron{font-size:22px}
+.byy-unit-meter{height:3px;max-width:100%;margin-top:3px;background:var(--border);border-radius:3px;overflow:hidden}
+.byy-unit-meter i{display:block;height:100%;background:var(--brand-500);border-radius:3px}
+@media(min-width:650px){.byy-catalogue{grid-template-columns:repeat(2,minmax(0,1fr));margin-left:auto;margin-right:auto;padding:0 16px;gap:14px}.byy-volume-controls{margin-left:auto;margin-right:auto;padding:0 16px}.byy-unit-row{padding:14px;gap:14px}.byy-unit-row .reader-index-ar{font-size:20px}}
+@media(max-width:350px){.byy-catalogue{margin-left:11px;margin-right:11px}.byy-book-card{padding:12px}.byy-volume-tile{padding:9px 8px}.byy-unit-row{padding:10px;gap:7px}.byy-unit-number{flex-basis:29px;height:29px}.byy-unit-row .reader-index-ar{font-size:16px}}
