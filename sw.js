@@ -1,11 +1,11 @@
 // Service Worker — офлайн-режим Rawdat At-Tullab.
 // При обновлении файлов приложения меняй CACHE_VERSION, чтобы старый кэш очистился.
-const CACHE_VERSION = 'v18-green-blue';
+const CACHE_VERSION = 'v19-all-provided-books';
 const SHELL_CACHE = 'rawdat-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'rawdat-runtime-' + CACHE_VERSION;
 
 // Ядро приложения — кэшируется сразу при установке (должно быть маленьким и быстрым).
-const SHELL_FILES = ['./', 'index.html', 'app.js?v=18', 'word-vowels.js?v=18', 'word-relations.js?v=18', 'verb-pairs.js?v=18', 'ajur-reading.js?v=18', 'byy-reading-manifest.js?v=18', 'byy-reading-p1.js?v=18', 'byy-reading-p2.js?v=18', 'byy-reading-p3.js?v=18', 'byy-reading-p5.js?v=18', 'byy-reading-p6.js?v=18', 'byy-reader.js?v=18', 'byy-reader.css?v=18', 'style.css?v=18', 'manifest.json',
+const SHELL_FILES = ['./', 'index.html', 'app.js?v=19', 'word-vowels.js?v=19', 'word-relations.js?v=19', 'verb-pairs.js?v=19', 'ajur-reading.js?v=19', 'byy-reading-manifest.js?v=19', 'byy-reading-p1.js?v=19', 'byy-reading-p2.js?v=19', 'byy-reading-p3.js?v=19', 'byy-reading-p5.js?v=19', 'byy-reading-p6.js?v=19', 'byy-reading-p7.js?v=19', 'byy-reading-p8.js?v=19', 'byy-reader.js?v=19', 'byy-reader.css?v=19', 'style.css?v=19', 'manifest.json',
   'icons/app-192.png', 'icons/app-512.png', 'fonts/noto-sans-arabic.woff2', 'fonts/amiri.css',
   'icons/medina.webp', 'icons/home/logo.webp', 'icons/home/byy.webp',
   'icons/home/ajur.webp', 'icons/home/nav40.webp', 'icons/home/bina.webp',
